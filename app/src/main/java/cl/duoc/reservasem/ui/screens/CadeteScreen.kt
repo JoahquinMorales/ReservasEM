@@ -1,5 +1,7 @@
 package cl.duoc.reservasem.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -8,20 +10,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cl.duoc.reservasem.model.CanchaModel
 import cl.duoc.reservasem.model.Horarios
+import cl.duoc.reservasem.model.ReservaModel
 import cl.duoc.reservasem.navigation.Rutas
 import cl.duoc.reservasem.ui.components.AppScaffold
-import cl.duoc.reservasem.ui.components.EncabezadoSeccionTactico
-import cl.duoc.reservasem.ui.components.KpiCardTactica
+import cl.duoc.reservasem.ui.components.BadgeEstado
+import cl.duoc.reservasem.ui.components.DialogoCredencialTemporal
 import cl.duoc.reservasem.ui.components.TarjetaCancha
 import cl.duoc.reservasem.ui.theme.BadgeAprobadaCamuflaje
-import cl.duoc.reservasem.ui.theme.BadgePendienteAmbar
+import cl.duoc.reservasem.ui.theme.MilitaryGoldGalon
+import cl.duoc.reservasem.ui.theme.VibrantMilitaryGreen
 import cl.duoc.reservasem.viewmodel.AppViewModel
 import cl.duoc.reservasem.viewmodel.CadeteViewModel
 
@@ -40,97 +46,265 @@ fun CadeteScreen(
     val busqueda by cadeteViewModel.busquedaTexto.collectAsState()
     val categoriaFiltro by cadeteViewModel.categoriaSeleccionada.collectAsState()
 
-    val canchasFiltradas = canchas.filter { cancha ->
-        val coincideTexto = cancha.nombre.contains(busqueda, ignoreCase = true) ||
-            cancha.categoria.contains(busqueda, ignoreCase = true)
-        val coincideCategoria = categoriaFiltro == "Todas" || cancha.categoria == categoriaFiltro
-        coincideTexto && coincideCategoria
+    var reservaQrModal by remember { mutableStateOf<ReservaModel?>(null) }
+
+    val misReservas = remember(reservas, sesion.correo) {
+        if (sesion.correo.isBlank()) reservas
+        else reservas.filter { it.correoUsuario.equals(sesion.correo, ignoreCase = true) }
     }
 
-    val operativasCount = canchas.count { !it.enMantencion }
-    val misReservasCount = reservas.count {
-        sesion.correo.isBlank() || it.correoUsuario.equals(sesion.correo, ignoreCase = true)
+    val proximaReserva = remember(misReservas) {
+        misReservas
+            .filter { it.estado != "RECHAZADA" }
+            .sortedWith(compareBy<ReservaModel> { it.estado != "APROBADA" }.thenBy { it.fecha.ifBlank { "9999" } })
+            .firstOrNull()
+    }
+
+    val canchasFiltradas = remember(canchas, busqueda, categoriaFiltro) {
+        canchas.filter { cancha ->
+            val coincideTexto = cancha.nombre.contains(busqueda, ignoreCase = true) ||
+                cancha.categoria.contains(busqueda, ignoreCase = true)
+            val coincideCategoria = categoriaFiltro == "Todas" || cancha.categoria == categoriaFiltro
+            coincideTexto && coincideCategoria
+        }
+    }
+
+    val primerNombre = remember(sesion.nombre, sesion.correo) {
+        val base = sesion.nombre.ifBlank { sesion.correo.substringBefore("@") }
+        base.trim().ifBlank { "Usuario" }
+    }
+
+    reservaQrModal?.let { reserva ->
+        DialogoCredencialTemporal(
+            reserva = reserva,
+            onDismiss = { reservaQrModal = null }
+        )
     }
 
     AppScaffold(
-        titulo = "Recintos Escuela Militar",
-        subtitulo = sesion.nombre.ifBlank { sesion.correo.ifBlank { "Solicitante Institucional" } },
+        titulo = "Reservas EM",
+        subtitulo = "Hola, $primerNombre",
         rutaActual = Rutas.HOME_CADETE,
         esAdmin = false,
         onNavegar = onNavegar,
         onCerrarSesion = onCerrarSesion
     ) { padding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 14.dp, vertical = 8.dp)
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 10.dp, bottom = 92.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                KpiCardTactica(
-                    titulo = "Recintos Operativos",
-                    valor = "$operativasCount / ${canchas.size}",
-                    icono = Icons.Default.CheckCircle,
-                    colorAcento = BadgeAprobadaCamuflaje,
-                    modifier = Modifier.weight(1f)
-                )
-                KpiCardTactica(
-                    titulo = "Mis Solicitudes",
-                    valor = "$misReservasCount",
-                    icono = Icons.Default.EventAvailable,
-                    colorAcento = BadgePendienteAmbar,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            // 1. Tu próxima reserva (si existe) con acceso en 1 toque al Pase QR
+            if (proximaReserva != null) {
+                item(key = "proxima_reserva") {
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.2.dp, MilitaryGoldGalon.copy(alpha = 0.7f)),
+                        colors = CardDefaults.outlinedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Tu próxima reserva",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MilitaryGoldGalon
+                                )
+                                BadgeEstado(proximaReserva.estado)
+                            }
 
-            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = proximaReserva.nombreCancha,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
 
-            OutlinedTextField(
-                value = busqueda,
-                onValueChange = cadeteViewModel::actualizarBusqueda,
-                placeholder = { Text("Buscar recinto, cancha o gimnasio...", style = MaterialTheme.typography.bodySmall) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                trailingIcon = {
-                    if (busqueda.isNotBlank()) {
-                        IconButton(onClick = { cadeteViewModel.actualizarBusqueda("") }) {
-                            Icon(Icons.Default.Clear, contentDescription = "Limpiar", modifier = Modifier.size(16.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Schedule,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "${proximaReserva.fechaVisible()} • ${proximaReserva.bloqueHorario}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { reservaQrModal = proximaReserva },
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = BadgeAprobadaCamuflaje),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.QrCode2,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Ver Pase QR", color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(
+                                    onClick = { onNavegar(Rutas.MIS_RESERVAS) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, MilitaryGoldGalon.copy(alpha = 0.6f))
+                                ) {
+                                    Text("Todas (${misReservas.size})", fontWeight = FontWeight.SemiBold)
+                                }
+                            }
                         }
                     }
-                },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
-                shape = RoundedCornerShape(6.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
+                }
+            }
 
-            Spacer(modifier = Modifier.height(6.dp))
-
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(Horarios.categoriasRecintos) { cat ->
-                    FilterChip(
-                        selected = categoriaFiltro == cat,
-                        onClick = { cadeteViewModel.seleccionarCategoria(cat) },
-                        label = { Text(cat, style = MaterialTheme.typography.labelMedium) },
-                        shape = RoundedCornerShape(6.dp)
+            // 2. Dos accesos rápidos claros y simples
+            item(key = "acciones_rapidas") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    BotonAccionSimple(
+                        titulo = "Reservar ahora",
+                        subtitulo = "Elige día y hora",
+                        icono = Icons.Default.AddCircle,
+                        color = VibrantMilitaryGreen,
+                        onClick = {
+                            val primeraOperativa = canchas.firstOrNull { !it.enMantencion }
+                            if (primeraOperativa != null) {
+                                onReservarDirecto(primeraOperativa)
+                            } else {
+                                onNavegar(Rutas.NUEVA_RESERVA)
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    BotonAccionSimple(
+                        titulo = "Horarios libres",
+                        subtitulo = "Ver disponibilidad",
+                        icono = Icons.Default.CalendarMonth,
+                        color = MilitaryGoldGalon,
+                        onClick = { onNavegar(Rutas.CALENDARIO) },
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            // 3. Buscador y filtro de categorías
+            item(key = "buscador_y_filtros") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = busqueda,
+                        onValueChange = cadeteViewModel::actualizarBusqueda,
+                        placeholder = {
+                            Text("¿Dónde quieres entrenar hoy?", style = MaterialTheme.typography.bodyMedium)
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(20.dp))
+                        },
+                        trailingIcon = {
+                            if (busqueda.isNotBlank()) {
+                                IconButton(onClick = { cadeteViewModel.actualizarBusqueda("") }) {
+                                    Icon(Icons.Default.Clear, contentDescription = "Limpiar", modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
-            EncabezadoSeccionTactico(
-                titulo = "Catálogo de Instalaciones (${canchasFiltradas.size})",
-                accionTexto = "Ver Horario",
-                onAccionClick = { onNavegar(Rutas.CALENDARIO) }
-            )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(Horarios.categoriasRecintos) { cat ->
+                            FilterChip(
+                                selected = categoriaFiltro == cat,
+                                onClick = { cadeteViewModel.seleccionarCategoria(cat) },
+                                label = { Text(cat) },
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 16.dp)
-            ) {
+            // 4. Título simple de catálogo
+            item(key = "titulo_catalogo") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Recintos disponibles",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${canchasFiltradas.count { !it.enMantencion }} activos",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // 5. Tarjetas limpias de recintos
+            if (canchasFiltradas.isEmpty()) {
+                item(key = "vacio") {
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.SearchOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Text(
+                                text = "No encontramos recintos con ese filtro",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            TextButton(onClick = {
+                                cadeteViewModel.actualizarBusqueda("")
+                                cadeteViewModel.seleccionarCategoria("Todas")
+                            }) {
+                                Text("Mostrar todos")
+                            }
+                        }
+                    }
+                }
+            } else {
                 items(canchasFiltradas, key = { it.id }) { cancha ->
                     TarjetaCancha(
                         cancha = cancha,
@@ -138,6 +312,62 @@ fun CadeteScreen(
                         onVerFichaClick = onSeleccionarCancha
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BotonAccionSimple(
+    titulo: String,
+    subtitulo: String,
+    icono: ImageVector,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedCard(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.5f)),
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                color = color.copy(alpha = 0.14f),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.size(38.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icono,
+                        contentDescription = null,
+                        tint = color,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = titulo,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                Text(
+                    text = subtitulo,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
             }
         }
     }

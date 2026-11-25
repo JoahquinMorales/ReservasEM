@@ -87,20 +87,29 @@ fun DetalleUsuarioScreen(
                                     onClick = { viewModel.confirmarUsuario(usuario) },
                                     colors = ButtonDefaults.buttonColors(containerColor = BadgeAprobadaCamuflaje),
                                     shape = RoundedCornerShape(6.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("CONFIRMAR USUARIO", fontWeight = FontWeight.ExtraBold)
+                                    cl.duoc.reservasem.ui.components.TextoAjustable(
+                                        text = "CONFIRMAR USUARIO",
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
                                 }
                                 OutlinedButton(
                                     onClick = { viewModel.rechazarUsuario(usuario) },
                                     border = BorderStroke(1.dp, BadgeRechazadaOxido),
-                                    shape = RoundedCornerShape(6.dp)
+                                    shape = RoundedCornerShape(6.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                                 ) {
                                     Icon(Icons.Default.Close, contentDescription = null, tint = BadgeRechazadaOxido, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("DENEGAR", color = BadgeRechazadaOxido, fontWeight = FontWeight.ExtraBold)
+                                    cl.duoc.reservasem.ui.components.TextoAjustable(
+                                        text = "DENEGAR",
+                                        color = BadgeRechazadaOxido,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
                                 }
                             }
                         }

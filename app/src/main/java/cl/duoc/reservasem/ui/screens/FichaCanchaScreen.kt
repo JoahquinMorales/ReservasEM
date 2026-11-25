@@ -79,9 +79,13 @@ fun FichaCanchaScreen(
                         border = BorderStroke(1.2.dp, MilitaryGoldGalon),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                     ) {
-                        Text("SOLICITAR RESERVA EN ESTE RECINTO", fontWeight = FontWeight.ExtraBold)
+                        cl.duoc.reservasem.ui.components.TextoAjustable(
+                            text = "SOLICITAR RESERVA EN ESTE RECINTO",
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 2
+                        )
                     }
                 }
             }

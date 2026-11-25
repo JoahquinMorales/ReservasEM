@@ -2,23 +2,28 @@ package cl.duoc.reservasem.ui.screens
 
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import cl.duoc.reservasem.model.Horarios
 import cl.duoc.reservasem.model.ReservaModel
 import cl.duoc.reservasem.ui.components.DialogoCredencialTemporal
 import cl.duoc.reservasem.ui.components.ImagenInteligente
 import cl.duoc.reservasem.ui.components.ScaffoldSecundario
-import cl.duoc.reservasem.ui.components.TarjetaCredencialTemporalRecinto
+import cl.duoc.reservasem.ui.theme.BadgeAprobadaCamuflaje
 import cl.duoc.reservasem.ui.theme.MilitaryGoldGalon
 import cl.duoc.reservasem.viewmodel.CadeteViewModel
 
@@ -30,32 +35,14 @@ fun ConfirmarReservaScreen(
 ) {
     val state by viewModel.nuevaReservaState.collectAsState()
     var credencialUri by remember { mutableStateOf<Uri?>(null) }
+    var mostrarFotoCredencial by remember { mutableStateOf(false) }
     var reservaRecienCreada by remember { mutableStateOf<ReservaModel?>(null) }
 
-    // Vista previa en tiempo real de la credencial con QR y código de barras que se emitirá
-    val reservaPrevia = remember(state) {
-        ReservaModel(
-            id = state.canchaSeleccionadaId * 10 + 7,
-            canchaId = state.canchaSeleccionadaId,
-            nombreCancha = state.nombreCanchaSeleccionada,
-            correoUsuario = state.correoSolicitante.ifBlank { "cadete@escuelamilitar.cl" },
-            nombreSolicitante = state.nombreSolicitante.ifBlank { "Solicitante EM" },
-            tipoSolicitante = state.tipoSolicitante,
-            diaSemana = state.diaSemana,
-            bloqueHorario = state.bloqueHorario,
-            motivoActividad = state.motivoActividad.ifBlank { "Actividad Deportiva Institucional" },
-            estado = "PENDIENTE",
-            tieneCredencial = state.tieneCredencialCapturada
-        )
-    }
-
-    // Al confirmar la reserva, emerge automáticamente el modal con el Código de Barras / QR Temporal
-    // para el ingreso de las personas que entrarán a la instalación deportiva.
     reservaRecienCreada?.let { creada ->
         DialogoCredencialTemporal(
             reserva = creada,
-            tituloModal = "¡RESERVA REGISTRADA! • PASE QR / BARRAS",
-            textoBotonConfirmar = "GUARDAR PASE E IR A MIS RESERVAS",
+            tituloModal = "¡Reserva lista!",
+            textoBotonConfirmar = "Ir a Mis Reservas",
             onDismiss = {
                 reservaRecienCreada = null
                 onReservaConfirmada()
@@ -64,84 +51,122 @@ fun ConfirmarReservaScreen(
     }
 
     ScaffoldSecundario(
-        titulo = "Confirmación y Pase QR/Barras",
-        subtitulo = state.nombreCanchaSeleccionada,
+        titulo = "Confirmar Reserva",
+        subtitulo = "Revisa los datos antes de enviar",
         onVolver = onVolver
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             OutlinedCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.2.dp, MilitaryGoldGalon),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.2.dp, MilitaryGoldGalon.copy(alpha = 0.65f)),
                 colors = CardDefaults.outlinedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
                 )
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "RESUMEN DE SOLICITUD DE RESERVA",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MilitaryGoldGalon
-                    )
-                    Text("• Instalación: ${state.nombreCanchaSeleccionada}", style = MaterialTheme.typography.bodySmall)
-                    Text("• Solicitante: ${state.nombreSolicitante} (${state.correoSolicitante})", style = MaterialTheme.typography.bodySmall)
-                    Text("• Estamento: ${state.tipoSolicitante}", style = MaterialTheme.typography.bodySmall)
-                    Text(
-                        text = "• Horario: ${state.diaSemana} | ${state.bloqueHorario}",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = state.nombreCanchaSeleccionada,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    Text("• Actividad: ${state.motivoActividad}", style = MaterialTheme.typography.bodySmall)
+
+                    HorizontalDivider(color = MilitaryGoldGalon.copy(alpha = 0.3f))
+
+                    FilaResumen("Fecha", Horarios.formatearFechaLarga(state.fecha))
+                    FilaResumen("Horario", state.bloqueHorario)
+                    FilaResumen("Actividad", state.motivoActividad)
+                    FilaResumen("Asistentes", "${state.cantidadAsistentes} personas")
+                    if (state.semanasRecurrencia > 1) {
+                        FilaResumen("Repetición", "${state.semanasRecurrencia} semanas seguidas")
+                    }
+                    if (state.implementosSeleccionados.isNotEmpty()) {
+                        FilaResumen("Implementos", state.implementosSeleccionados.joinToString(", "))
+                    }
+                    if (state.nominaParticipantes.isNotEmpty()) {
+                        FilaResumen("Nómina", "${state.nominaParticipantes.size} personas registradas")
+                    }
+                    FilaResumen("Solicitante", state.nombreSolicitante)
                 }
             }
 
-            // Vista previa del Código de Barras / QR temporal para los asistentes a la instalación
-            TarjetaCredencialTemporalRecinto(reserva = reservaPrevia)
-
+            // Sección opcional y plegable para foto TUI / Credencial
             OutlinedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.2.dp, MilitaryGoldGalon),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
                 colors = CardDefaults.outlinedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
                 )
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        text = "CAPTURA DE CREDENCIAL MILITAR (CÁMARA / GALERÍA)",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MilitaryGoldGalon
-                    )
-                    Text(
-                        text = "Adjunte fotografía de su TUI / Credencial Institucional para validación prioritaria:",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    ImagenInteligente(
-                        fotoUri = credencialUri,
-                        onFotoCambiada = { uri ->
-                            credencialUri = uri
-                            viewModel.marcarCredencialCapturada(uri != null)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { mostrarFotoCredencial = !mostrarFotoCredencial },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                Icons.Default.PhotoCamera,
+                                contentDescription = null,
+                                tint = MilitaryGoldGalon,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "Adjuntar foto de credencial (Opcional)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = if (credencialUri != null) "Foto adjuntada ✔" else "Solo si deseas validación prioritaria",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
-                    )
+                        Icon(
+                            imageVector = if (mostrarFotoCredencial) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null
+                        )
+                    }
+
+                    AnimatedVisibility(visible = mostrarFotoCredencial) {
+                        Box(modifier = Modifier.padding(top = 10.dp)) {
+                            ImagenInteligente(
+                                fotoUri = credencialUri,
+                                onFotoCambiada = { uri ->
+                                    credencialUri = uri
+                                    viewModel.marcarCredencialCapturada(uri != null)
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
             AnimatedVisibility(visible = state.errores.conflictoHorarioError != null) {
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -149,7 +174,7 @@ fun ConfirmarReservaScreen(
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(10.dp)
+                        modifier = Modifier.padding(12.dp)
                     )
                 }
             }
@@ -160,20 +185,47 @@ fun ConfirmarReservaScreen(
                         reservaRecienCreada = reservaGuardada
                     }
                 },
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.2.dp, MilitaryGoldGalon),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = BadgeAprobadaCamuflaje),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(52.dp)
             ) {
-                Icon(Icons.Default.QrCodeScanner, contentDescription = null)
+                Icon(Icons.Default.QrCode2, contentDescription = null, tint = Color.White)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "CONFIRMAR Y GENERAR PASE QR / BARRAS",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.ExtraBold
+                    text = if (state.semanasRecurrencia > 1) {
+                        "Confirmar ${state.semanasRecurrencia} reservas y ver QR"
+                    } else {
+                        "Confirmar y obtener Pase QR"
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun FilaResumen(etiqueta: String, valor: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = etiqueta,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(0.38f)
+        )
+        Text(
+            text = valor,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(0.62f)
+        )
     }
 }

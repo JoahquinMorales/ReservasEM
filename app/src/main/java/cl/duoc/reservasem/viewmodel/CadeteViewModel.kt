@@ -1,5 +1,6 @@
 package cl.duoc.reservasem.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -12,22 +13,30 @@ import cl.duoc.reservasem.model.CrearEquipoErrores
 import cl.duoc.reservasem.model.CrearEquipoUiState
 import cl.duoc.reservasem.model.EquipoModel
 import cl.duoc.reservasem.model.EventoModel
+import cl.duoc.reservasem.model.Horarios
+import cl.duoc.reservasem.model.ListaEsperaModel
+import cl.duoc.reservasem.model.NotificacionModel
 import cl.duoc.reservasem.model.NuevaReservaErrores
 import cl.duoc.reservasem.model.NuevaReservaUiState
+import cl.duoc.reservasem.model.PartidoTorneoModel
 import cl.duoc.reservasem.model.ReprogramarReservaUiState
 import cl.duoc.reservasem.model.ReservaModel
+import cl.duoc.reservasem.model.SesionActivaUiState
 import cl.duoc.reservasem.model.Validadores
+import cl.duoc.reservasem.notifications.NotificadorReservas
 import cl.duoc.reservasem.repository.DeportesRepository
 import cl.duoc.reservasem.repository.PreferenciasRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class CadeteViewModel(
+    private val appContext: Context,
     private val deportesRepository: DeportesRepository,
     private val preferenciasRepository: PreferenciasRepository
 ) : ViewModel() {
@@ -44,6 +53,15 @@ class CadeteViewModel(
     val equipos: StateFlow<List<EquipoModel>> = deportesRepository.todosLosEquipos
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val partidos: StateFlow<List<PartidoTorneoModel>> = deportesRepository.todosLosPartidos
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val listaEspera: StateFlow<List<ListaEsperaModel>> = deportesRepository.todaLaListaEspera
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val todasLasNotificaciones: StateFlow<List<NotificacionModel>> = deportesRepository.todasLasNotificaciones
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val _busquedaTexto = MutableStateFlow("")
     val busquedaTexto: StateFlow<String> = _busquedaTexto.asStateFlow()
 
@@ -53,28 +71,65 @@ class CadeteViewModel(
     private val _nuevaReservaState = MutableStateFlow(NuevaReservaUiState())
     val nuevaReservaState: StateFlow<NuevaReservaUiState> = _nuevaReservaState.asStateFlow()
 
-    // Estado centralizado para Crear Equipo (IE 2.2.1)
     private val _crearEquipoState = MutableStateFlow(CrearEquipoUiState())
     val crearEquipoState: StateFlow<CrearEquipoUiState> = _crearEquipoState.asStateFlow()
 
-    // Estado centralizado para Reprogramar Reserva (IE 2.2.1)
+    val sesionActiva: StateFlow<SesionActivaUiState> = preferenciasRepository.sesionFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SesionActivaUiState())
+
     private val _reprogramarState = MutableStateFlow(ReprogramarReservaUiState())
     val reprogramarState: StateFlow<ReprogramarReservaUiState> = _reprogramarState.asStateFlow()
+
+    val misNotificaciones: StateFlow<List<NotificacionModel>> = combine(
+        todasLasNotificaciones,
+        sesionActiva
+    ) { notifs, sesion ->
+        if (sesion.rol.equals("ADMIN", ignoreCase = true)) {
+            notifs
+        } else {
+            notifs.filter {
+                it.correoDestino.equals("TODOS", ignoreCase = true) ||
+                    sesion.correo.isBlank() ||
+                    it.correoDestino.equals(sesion.correo, ignoreCase = true)
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val notificacionesNoLeidas: StateFlow<Int> = combine(
+        misNotificaciones,
+        sesionActiva
+    ) { lista, _ ->
+        lista.count { !it.leida }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     init {
         viewModelScope.launch {
             preferenciasRepository.sesionFlow.collect { sesion ->
-                if (sesion.correo.isNotBlank()) {
+                if (sesion.sesionIniciada && sesion.correo.isNotBlank()) {
+                    val tipoVerificado = sesion.tipoSolicitante.ifBlank { "Cadete Escuela Militar" }
+                    val nombreVerificado = sesion.nombre.ifBlank { sesion.correo.substringBefore("@") }
                     _nuevaReservaState.update { actual ->
                         actual.copy(
-                            nombreSolicitante = actual.nombreSolicitante.ifBlank { sesion.nombre },
-                            correoSolicitante = actual.correoSolicitante.ifBlank { sesion.correo },
-                            tipoSolicitante = sesion.tipoSolicitante.ifBlank { "Cadete" }
+                            nombreSolicitante = nombreVerificado,
+                            correoSolicitante = sesion.correo,
+                            tipoSolicitante = tipoVerificado,
+                            errores = actual.errores.copy(
+                                nombreSolicitanteError = null,
+                                correoSolicitanteError = null
+                            )
                         )
                     }
                     _crearEquipoState.update { actual ->
+                        actual.copy(capitan = nombreVerificado)
+                    }
+                } else {
+                    _nuevaReservaState.update { actual ->
                         actual.copy(
-                            capitan = actual.capitan.ifBlank { sesion.nombre }
+                            nombreSolicitante = "",
+                            correoSolicitante = "",
+                            tipoSolicitante = "Cadete Escuela Militar",
+                            motivoActividad = "",
+                            errores = NuevaReservaErrores()
                         )
                     }
                 }
@@ -95,15 +150,18 @@ class CadeteViewModel(
             state.copy(
                 canchaSeleccionadaId = cancha.id,
                 nombreCanchaSeleccionada = cancha.nombre,
+                capacidadMaximaCancha = cancha.capacidad,
+                cantidadAsistentes = state.cantidadAsistentes.coerceIn(1, cancha.capacidad.coerceAtLeast(1)),
                 reservaGuardadaExito = false,
                 mensajeEstado = null,
-                errores = state.errores.copy(conflictoHorarioError = null)
+                errores = state.errores.copy(conflictoHorarioError = null, asistentesError = null)
             )
         }
     }
 
-    // ================= FORMULARIO CENTRALIZADO: NUEVA RESERVA (IE 2.2.1) =================
+    // ================= FORMULARIO CENTRALIZADO: NUEVA RESERVA =================
     fun onNombreSolicitanteChange(nombre: String) {
+        if (tieneSesionAutenticada()) return
         _nuevaReservaState.update { state ->
             state.copy(
                 nombreSolicitante = nombre,
@@ -115,6 +173,7 @@ class CadeteViewModel(
     }
 
     fun onCorreoSolicitanteChange(correo: String) {
+        if (tieneSesionAutenticada()) return
         _nuevaReservaState.update { state ->
             state.copy(
                 correoSolicitante = correo,
@@ -126,13 +185,33 @@ class CadeteViewModel(
     }
 
     fun onTipoSolicitanteChange(tipo: String) {
+        if (tieneSesionAutenticada()) return
         _nuevaReservaState.update { it.copy(tipoSolicitante = tipo) }
     }
 
+    private fun tieneSesionAutenticada(): Boolean {
+        val sesion = sesionActiva.value
+        return sesion.sesionIniciada && sesion.correo.isNotBlank()
+    }
+
+    fun onFechaChange(fechaIso: String) {
+        val fechaParsed = Horarios.parsearFechaIso(fechaIso)
+        val dia = if (fechaParsed != null) Horarios.diaSemanaDeFecha(fechaParsed) else _nuevaReservaState.value.diaSemana
+        _nuevaReservaState.update { state ->
+            state.copy(
+                fecha = fechaIso,
+                diaSemana = dia,
+                errores = state.errores.copy(conflictoHorarioError = null)
+            )
+        }
+    }
+
     fun onDiaSemanaChange(dia: String) {
+        val fechaParaDia = Horarios.proximaFechaParaDia(dia)
         _nuevaReservaState.update { state ->
             state.copy(
                 diaSemana = dia,
+                fecha = fechaParaDia,
                 errores = state.errores.copy(conflictoHorarioError = null)
             )
         }
@@ -158,6 +237,50 @@ class CadeteViewModel(
         }
     }
 
+    fun onCantidadAsistentesChange(cantidad: Int) {
+        val maxCap = _nuevaReservaState.value.capacidadMaximaCancha.coerceAtLeast(1)
+        val ajustado = cantidad.coerceIn(1, maxCap)
+        _nuevaReservaState.update { state ->
+            state.copy(
+                cantidadAsistentes = ajustado,
+                errores = state.errores.copy(asistentesError = null)
+            )
+        }
+    }
+
+    fun agregarParticipanteNomina(nombre: String, rut: String) {
+        val nom = nombre.trim()
+        val r = rut.trim()
+        if (nom.isBlank()) return
+        val entrada = if (r.isNotBlank()) "$nom | $r" else nom
+        _nuevaReservaState.update { state ->
+            state.copy(nominaParticipantes = state.nominaParticipantes + entrada)
+        }
+    }
+
+    fun eliminarParticipanteNomina(index: Int) {
+        _nuevaReservaState.update { state ->
+            state.copy(
+                nominaParticipantes = state.nominaParticipantes.filterIndexed { i, _ -> i != index }
+            )
+        }
+    }
+
+    fun alternarImplemento(implemento: String) {
+        _nuevaReservaState.update { state ->
+            val nuevoSet = if (implemento in state.implementosSeleccionados) {
+                state.implementosSeleccionados - implemento
+            } else {
+                state.implementosSeleccionados + implemento
+            }
+            state.copy(implementosSeleccionados = nuevoSet)
+        }
+    }
+
+    fun onSemanasRecurrenciaChange(semanas: Int) {
+        _nuevaReservaState.update { it.copy(semanasRecurrencia = semanas.coerceIn(1, 4)) }
+    }
+
     fun marcarCredencialCapturada(capturada: Boolean) {
         _nuevaReservaState.update { state ->
             state.copy(
@@ -169,14 +292,20 @@ class CadeteViewModel(
 
     fun validarFormularioReserva(): Boolean {
         val actual = _nuevaReservaState.value
+        val errorAsistentes = if (actual.cantidadAsistentes < 1 || actual.cantidadAsistentes > actual.capacidadMaximaCancha) {
+            "Asistentes debe estar entre 1 y ${actual.capacidadMaximaCancha}"
+        } else null
+
         val nuevosErrores = NuevaReservaErrores(
             nombreSolicitanteError = Validadores.validarNombre(actual.nombreSolicitante),
             correoSolicitanteError = Validadores.validarCorreo(actual.correoSolicitante),
-            motivoError = Validadores.validarMotivo(actual.motivoActividad)
+            motivoError = Validadores.validarMotivo(actual.motivoActividad),
+            asistentesError = errorAsistentes
         )
         val esValido = nuevosErrores.nombreSolicitanteError == null &&
             nuevosErrores.correoSolicitanteError == null &&
-            nuevosErrores.motivoError == null
+            nuevosErrores.motivoError == null &&
+            nuevosErrores.asistentesError == null
 
         _nuevaReservaState.update { it.copy(errores = nuevosErrores) }
         return esValido
@@ -186,32 +315,82 @@ class CadeteViewModel(
         if (!validarFormularioReserva()) return
 
         val actual = _nuevaReservaState.value
+        val sesion = sesionActiva.value
+        val correoFinal = if (tieneSesionAutenticada()) sesion.correo.trim() else actual.correoSolicitante.trim()
+        val nombreFinal = if (tieneSesionAutenticada()) {
+            sesion.nombre.ifBlank { sesion.correo.substringBefore("@") }.trim()
+        } else {
+            actual.nombreSolicitante.trim()
+        }
+        val tipoFinal = if (tieneSesionAutenticada()) {
+            sesion.tipoSolicitante.ifBlank { "Cadete Escuela Militar" }
+        } else {
+            actual.tipoSolicitante
+        }
+
         viewModelScope.launch {
-            val nueva = ReservaModel(
+            val nuevaBase = ReservaModel(
                 canchaId = actual.canchaSeleccionadaId,
                 nombreCancha = actual.nombreCanchaSeleccionada,
-                correoUsuario = actual.correoSolicitante.trim(),
-                nombreSolicitante = actual.nombreSolicitante.trim(),
-                tipoSolicitante = actual.tipoSolicitante,
+                correoUsuario = correoFinal,
+                nombreSolicitante = nombreFinal,
+                tipoSolicitante = tipoFinal,
                 diaSemana = actual.diaSemana,
                 bloqueHorario = actual.bloqueHorario,
                 motivoActividad = actual.motivoActividad.trim(),
                 estado = "PENDIENTE",
-                tieneCredencial = actual.tieneCredencialCapturada
+                tieneCredencial = actual.tieneCredencialCapturada,
+                fecha = actual.fecha.ifBlank { Horarios.proximaFechaParaDia(actual.diaSemana) },
+                cantidadAsistentes = actual.cantidadAsistentes,
+                nominaParticipantes = actual.nominaParticipantes.joinToString("\n"),
+                implementosSolicitados = actual.implementosSeleccionados.joinToString(", ")
             )
-            val resultado = deportesRepository.crearReservaValidada(nueva)
+
+            val resultado = deportesRepository.crearReservasRecurrentes(
+                reservaBase = nuevaBase,
+                semanas = actual.semanasRecurrencia
+            )
             resultado.fold(
-                onSuccess = { idGenerado ->
-                    val reservaCreada = nueva.copy(id = idGenerado.toInt())
+                onSuccess = { creadas ->
+                    val primera = creadas.first()
+                    if (sesion.notificacionesActivas) {
+                        creadas.forEach { NotificadorReservas.programarRecordatorioReserva(appContext, it) }
+                        NotificadorReservas.mostrarNotificacion(
+                            context = appContext,
+                            titulo = "Solicitud enviada • ${primera.nombreCancha}",
+                            mensaje = if (creadas.size > 1) {
+                                "Se registraron ${creadas.size} reservas semanales (${primera.bloqueHorario}). Tu Pase QR ya está listo."
+                            } else {
+                                "Reserva para el ${primera.fechaVisible()} (${primera.bloqueHorario}) registrada con Pase QR ${primera.codigoPase}."
+                            },
+                            notifId = 1000 + primera.id
+                        )
+                    }
+                    deportesRepository.registrarNotificacion(
+                        NotificacionModel(
+                            correoDestino = correoFinal,
+                            titulo = "Reserva Registrada • ${primera.nombreCancha}",
+                            mensaje = "Folio ${primera.codigoPase} (${primera.fechaVisible()} • ${primera.bloqueHorario}). Esperando V°B° de administración.",
+                            tipo = "RESERVA",
+                            reservaId = primera.id
+                        )
+                    )
                     _nuevaReservaState.update { state ->
                         state.copy(
                             motivoActividad = "",
+                            nominaParticipantes = emptyList(),
+                            implementosSeleccionados = emptySet(),
+                            semanasRecurrencia = 1,
                             reservaGuardadaExito = true,
-                            mensajeEstado = "Solicitud registrada exitosamente en estado PENDIENTE.",
+                            mensajeEstado = if (creadas.size > 1) {
+                                "Se crearon ${creadas.size} reservas recurrentes exitosamente."
+                            } else {
+                                "Solicitud registrada exitosamente."
+                            },
                             errores = NuevaReservaErrores()
                         )
                     }
-                    onExito(reservaCreada)
+                    onExito(primera)
                 },
                 onFailure = { error ->
                     _nuevaReservaState.update { state ->
@@ -225,10 +404,60 @@ class CadeteViewModel(
         }
     }
 
-    // ================= FORMULARIO CENTRALIZADO: REPROGRAMAR RESERVA (IE 2.2.1) =================
+    // ================= LISTA DE ESPERA =================
+    fun unirseAListaEsperaDirecto(
+        cancha: CanchaModel,
+        fechaIso: String,
+        diaSemana: String,
+        bloqueHorario: String,
+        motivo: String = "Solicitud en lista de espera",
+        cantidadAsistentes: Int = 10,
+        onExito: (String) -> Unit
+    ) {
+        val sesion = sesionActiva.value
+        val correo = sesion.correo.ifBlank { "cadete@escuelamilitar.cl" }
+        val nombre = sesion.nombre.ifBlank { "Solicitante EM" }
+        val tipo = sesion.tipoSolicitante.ifBlank { "Cadete Escuela Militar" }
+
+        viewModelScope.launch {
+            deportesRepository.unirseAListaEspera(
+                ListaEsperaModel(
+                    canchaId = cancha.id,
+                    nombreCancha = cancha.nombre,
+                    fecha = fechaIso,
+                    diaSemana = diaSemana,
+                    bloqueHorario = bloqueHorario,
+                    correoUsuario = correo,
+                    nombreSolicitante = nombre,
+                    tipoSolicitante = tipo,
+                    motivoActividad = motivo.ifBlank { "Actividad Deportiva" },
+                    cantidadAsistentes = cantidadAsistentes.coerceIn(1, cancha.capacidad.coerceAtLeast(1))
+                )
+            )
+            deportesRepository.registrarNotificacion(
+                NotificacionModel(
+                    correoDestino = correo,
+                    titulo = "En Lista de Espera • ${cancha.nombre}",
+                    mensaje = "Te avisaremos automáticamente si se libera el bloque $bloqueHorario del ${Horarios.formatearFechaCorta(fechaIso)}.",
+                    tipo = "LISTA_ESPERA"
+                )
+            )
+            onExito("Te anotaste en la lista de espera para ${cancha.nombre} (${Horarios.formatearFechaCorta(fechaIso)} • $bloqueHorario).")
+        }
+    }
+
+    fun salirDeListaEspera(item: ListaEsperaModel) {
+        viewModelScope.launch {
+            deportesRepository.eliminarDeListaEspera(item)
+        }
+    }
+
+    // ================= REPROGRAMAR Y CANCELAR =================
     fun inicializarReprogramacion(reserva: ReservaModel) {
+        val fechaInicial = reserva.fecha.ifBlank { Horarios.proximaFechaParaDia(reserva.diaSemana) }
         _reprogramarState.value = ReprogramarReservaUiState(
             reservaId = reserva.id,
+            nuevaFecha = fechaInicial,
             nuevoDia = reserva.diaSemana,
             nuevoBloque = reserva.bloqueHorario,
             nuevoMotivo = reserva.motivoActividad,
@@ -238,8 +467,20 @@ class CadeteViewModel(
         )
     }
 
+    fun onReprogramarFechaChange(fechaIso: String) {
+        val parsed = Horarios.parsearFechaIso(fechaIso)
+        val dia = if (parsed != null) Horarios.diaSemanaDeFecha(parsed) else _reprogramarState.value.nuevoDia
+        _reprogramarState.update { it.copy(nuevaFecha = fechaIso, nuevoDia = dia, conflictoError = null) }
+    }
+
     fun onReprogramarDiaChange(dia: String) {
-        _reprogramarState.update { it.copy(nuevoDia = dia, conflictoError = null) }
+        _reprogramarState.update {
+            it.copy(
+                nuevoDia = dia,
+                nuevaFecha = Horarios.proximaFechaParaDia(dia),
+                conflictoError = null
+            )
+        }
     }
 
     fun onReprogramarBloqueChange(bloque: String) {
@@ -266,24 +507,76 @@ class CadeteViewModel(
         viewModelScope.launch {
             val original = deportesRepository.obtenerReservaPorId(actual.reservaId) ?: return@launch
             val actualizada = original.copy(
+                fecha = actual.nuevaFecha,
                 diaSemana = actual.nuevoDia,
                 bloqueHorario = actual.nuevoBloque,
                 motivoActividad = actual.nuevoMotivo.trim(),
                 estado = "PENDIENTE"
             )
-            deportesRepository.actualizarReserva(actualizada)
-            _reprogramarState.update { it.copy(guardadoExito = true) }
-            onExito()
+            val res = deportesRepository.reprogramarReservaValidada(actualizada)
+            res.fold(
+                onSuccess = { guardada ->
+                    if (sesionActiva.value.notificacionesActivas) {
+                        NotificadorReservas.programarRecordatorioReserva(appContext, guardada)
+                    }
+                    _reprogramarState.update { it.copy(guardadoExito = true) }
+                    onExito()
+                },
+                onFailure = { err ->
+                    _reprogramarState.update { it.copy(conflictoError = err.message) }
+                }
+            )
         }
     }
 
     fun cancelarReserva(reserva: ReservaModel) {
         viewModelScope.launch {
-            deportesRepository.eliminarReserva(reserva)
+            NotificadorReservas.cancelarRecordatorioReserva(appContext, reserva.id)
+            val notificados = deportesRepository.eliminarReserva(reserva)
+            if (notificados.isNotEmpty() && sesionActiva.value.notificacionesActivas) {
+                NotificadorReservas.mostrarNotificacion(
+                    context = appContext,
+                    titulo = "¡Cupo Liberado! • ${reserva.nombreCancha}",
+                    mensaje = "El bloque ${reserva.bloqueHorario} (${reserva.fechaVisible()}) ahora está disponible para la lista de espera.",
+                    notifId = 3000 + reserva.id
+                )
+            }
         }
     }
 
-    // ================= FORMULARIO CENTRALIZADO: CREAR EQUIPO / ESCUADRA (IE 2.2.1) =================
+    // ================= NOTIFICACIONES =================
+    fun marcarNotificacionLeida(id: Int) {
+        viewModelScope.launch {
+            deportesRepository.marcarNotificacionLeida(id)
+        }
+    }
+
+    fun marcarTodasNotificacionesLeidas() {
+        viewModelScope.launch {
+            deportesRepository.marcarTodasNotificacionesLeidas()
+        }
+    }
+
+    // ================= CREAR EQUIPO / ESCUADRA =================
+    fun preseleccionarEventoParaEquipo(evento: EventoModel) {
+        _crearEquipoState.update { state ->
+            state.copy(
+                eventoId = evento.id,
+                disciplina = evento.disciplina
+            )
+        }
+    }
+
+    fun onEventoEquipoChange(eventoId: Int) {
+        val evento = eventos.value.find { it.id == eventoId }
+        _crearEquipoState.update { state ->
+            state.copy(
+                eventoId = eventoId,
+                disciplina = evento?.disciplina ?: state.disciplina
+            )
+        }
+    }
+
     fun onNombreEquipoChange(nombre: String) {
         _crearEquipoState.update { state ->
             state.copy(
@@ -359,10 +652,12 @@ class CadeteViewModel(
                     compania = actual.compania.trim(),
                     capitan = actual.capitan.trim(),
                     disciplina = actual.disciplina.trim(),
-                    integrantes = actual.integrantes.toIntOrNull() ?: 11
+                    integrantes = actual.integrantes.toIntOrNull() ?: 11,
+                    eventoId = actual.eventoId
                 )
             )
-            _crearEquipoState.value = CrearEquipoUiState()
+            val capitanActual = sesionActiva.value.nombre
+            _crearEquipoState.value = CrearEquipoUiState(capitan = capitanActual)
             onExito()
         }
     }
@@ -372,6 +667,7 @@ class CadeteViewModel(
             initializer {
                 val app = (this[APPLICATION_KEY] as DeportesApplication)
                 CadeteViewModel(
+                    appContext = app.applicationContext,
                     deportesRepository = app.deportesRepository,
                     preferenciasRepository = app.preferenciasRepository
                 )

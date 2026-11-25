@@ -1,47 +1,40 @@
 package cl.duoc.reservasem.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.GroupAdd
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.MilitaryTech
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.SportsSoccer
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import cl.duoc.reservasem.ui.components.BannerEstadoValidacion
 import cl.duoc.reservasem.ui.components.CampoTextoTactico
-import cl.duoc.reservasem.ui.components.EncabezadoSeccionTactico
 import cl.duoc.reservasem.ui.components.ScaffoldSecundario
 import cl.duoc.reservasem.ui.theme.MilitaryGoldGalon
 import cl.duoc.reservasem.viewmodel.CadeteViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CrearEquipoScreen(
     viewModel: CadeteViewModel,
     onVolver: () -> Unit
 ) {
     val state by viewModel.crearEquipoState.collectAsState()
+    val eventos by viewModel.eventos.collectAsState()
+    var menuTorneosExpandido by remember { mutableStateOf(false) }
 
-    val listaErrores = listOf(
-        state.errores.nombreEquipoError,
-        state.errores.companiaError,
-        state.errores.capitanError,
-        state.errores.disciplinaError,
-        state.errores.integrantesError
-    )
+    val eventoSeleccionado = remember(eventos, state.eventoId) {
+        eventos.find { it.id == state.eventoId }
+    }
 
     ScaffoldSecundario(
-        titulo = "INSCRIBIR ESCUADRA",
-        subtitulo = "Registro de equipo representativo (IE 2.2.1)",
+        titulo = "Inscribir Escuadra",
+        subtitulo = eventoSeleccionado?.titulo ?: "Registro de equipo deportivo",
         onVolver = onVolver
     ) { padding ->
         Column(
@@ -52,36 +45,76 @@ fun CrearEquipoScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            EncabezadoSeccionTactico(
-                titulo = "Ficha de Escuadra Deportiva",
-                subtitulo = "Inscripción oficial para torneos intercompañías"
-            )
-
             OutlinedCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.2.dp, MilitaryGoldGalon),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MilitaryGoldGalon.copy(alpha = 0.6f)),
                 colors = CardDefaults.outlinedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
                 )
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    if (eventos.isNotEmpty()) {
+                        ExposedDropdownMenuBox(
+                            expanded = menuTorneosExpandido,
+                            onExpandedChange = { menuTorneosExpandido = !menuTorneosExpandido }
+                        ) {
+                            OutlinedTextField(
+                                value = eventoSeleccionado?.titulo ?: "Sin torneo específico (Inscripción general)",
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Torneo al que inscribes") },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuTorneosExpandido)
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .menuAnchor()
+                                    .fillMaxWidth()
+                            )
+                            ExposedDropdownMenu(
+                                expanded = menuTorneosExpandido,
+                                onDismissRequest = { menuTorneosExpandido = false },
+                                modifier = Modifier
+                                    .exposedDropdownSize()
+                                    .background(MaterialTheme.colorScheme.surface)
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Sin torneo específico") },
+                                    onClick = {
+                                        viewModel.onEventoEquipoChange(0)
+                                        menuTorneosExpandido = false
+                                    }
+                                )
+                                eventos.forEach { ev ->
+                                    DropdownMenuItem(
+                                        text = { Text("${ev.titulo} (${ev.disciplina})") },
+                                        onClick = {
+                                            viewModel.onEventoEquipoChange(ev.id)
+                                            menuTorneosExpandido = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     CampoTextoTactico(
                         valor = state.nombreEquipo,
                         onValorChange = viewModel::onNombreEquipoChange,
-                        etiqueta = "Nombre de la Escuadra",
+                        etiqueta = "Nombre del equipo",
                         icono = Icons.Default.Shield,
-                        errorMensaje = state.errores.nombreEquipoError,
-                        textoAyudaValido = "Nombre de escuadra válido"
+                        errorMensaje = state.errores.nombreEquipoError
                     )
 
                     CampoTextoTactico(
                         valor = state.compania,
                         onValorChange = viewModel::onCompaniaEquipoChange,
-                        etiqueta = "Compañía / Unidad Militar",
+                        etiqueta = "Compañía / Unidad / Institución",
                         icono = Icons.Default.MilitaryTech,
                         errorMensaje = state.errores.companiaError
                     )
@@ -89,16 +122,15 @@ fun CrearEquipoScreen(
                     CampoTextoTactico(
                         valor = state.capitan,
                         onValorChange = viewModel::onCapitanEquipoChange,
-                        etiqueta = "Grado y Nombre del Capitán Responsable",
+                        etiqueta = "Nombre del capitán",
                         icono = Icons.Default.Badge,
-                        errorMensaje = state.errores.capitanError,
-                        textoAyudaValido = "Capitán responsable verificado"
+                        errorMensaje = state.errores.capitanError
                     )
 
                     CampoTextoTactico(
                         valor = state.disciplina,
                         onValorChange = viewModel::onDisciplinaEquipoChange,
-                        etiqueta = "Disciplina Deportiva",
+                        etiqueta = "Disciplina deportiva",
                         icono = Icons.Default.SportsSoccer,
                         errorMensaje = state.errores.disciplinaError
                     )
@@ -106,30 +138,21 @@ fun CrearEquipoScreen(
                     CampoTextoTactico(
                         valor = state.integrantes,
                         onValorChange = viewModel::onIntegrantesEquipoChange,
-                        etiqueta = "Dotación de Integrantes (2 a 50)",
+                        etiqueta = "Cantidad de jugadores (2 a 50)",
                         icono = Icons.Default.Groups,
-                        errorMensaje = state.errores.integrantesError,
-                        textoAyudaValido = "Dotación dentro del rango reglamentario"
-                    )
-
-                    BannerEstadoValidacion(
-                        erroresActivos = listaErrores,
-                        mensajeListo = "Datos de escuadra verificados conforme al reglamento"
+                        errorMensaje = state.errores.integrantesError
                     )
 
                     Button(
-                        onClick = {
-                            viewModel.validarYRegistrarEquipo(onExito = onVolver)
-                        },
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.2.dp, MilitaryGoldGalon),
+                        onClick = { viewModel.validarYRegistrarEquipo(onExito = onVolver) },
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(46.dp)
+                            .height(48.dp)
                     ) {
                         Icon(Icons.Default.GroupAdd, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("REGISTRAR ESCUADRA OFICIAL", fontWeight = FontWeight.ExtraBold)
+                        Text("Registrar Escuadra", fontWeight = FontWeight.Bold)
                     }
                 }
             }

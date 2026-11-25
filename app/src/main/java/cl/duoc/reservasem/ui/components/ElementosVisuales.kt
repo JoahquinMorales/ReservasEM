@@ -20,8 +20,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cl.duoc.reservasem.ui.theme.BadgeAprobadaCamuflaje
 import cl.duoc.reservasem.ui.theme.BadgePendienteAmbar
 import cl.duoc.reservasem.ui.theme.BadgeRechazadaOxido
@@ -64,12 +64,12 @@ fun BadgeEstado(estado: String) {
                     .size(6.dp)
                     .background(color = Color.White, shape = CircleShape)
             )
-            Text(
+            TextoAjustable(
                 text = estado.uppercase(),
                 color = Color.White,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.ExtraBold,
-                maxLines = 1
+                minFontSize = 8.sp
             )
         }
     }
@@ -141,21 +141,20 @@ fun KpiCardTactica(
                 }
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                TextoAjustable(
                     text = valor,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    minFontSize = 12.sp
                 )
-                Text(
+                TextoAjustable(
                     text = titulo.uppercase(),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2,
+                    minFontSize = 9.sp
                 )
             }
         }
@@ -190,40 +189,40 @@ fun EncabezadoSeccionTactico(
                         shape = RoundedCornerShape(2.dp)
                     )
             )
-            Column {
-                Text(
+            Column(modifier = Modifier.weight(1f)) {
+                TextoAjustable(
                     text = titulo.uppercase(),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2,
+                    minFontSize = 11.sp
                 )
                 if (!subtitulo.isNullOrBlank()) {
                     Text(
                         text = subtitulo,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
         if (accionTexto != null && onAccionClick != null) {
+            Spacer(modifier = Modifier.width(8.dp))
             OutlinedButton(
                 onClick = onAccionClick,
                 shape = RoundedCornerShape(6.dp),
                 border = BorderStroke(1.dp, MilitaryGoldGalon.copy(alpha = 0.7f)),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                modifier = Modifier.height(28.dp)
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.heightIn(min = 32.dp)
             ) {
-                Text(
+                TextoAjustable(
                     text = accionTexto.uppercase(),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
-                    color = MilitaryGoldGalon
+                    color = MilitaryGoldGalon,
+                    minFontSize = 9.sp
                 )
             }
         }

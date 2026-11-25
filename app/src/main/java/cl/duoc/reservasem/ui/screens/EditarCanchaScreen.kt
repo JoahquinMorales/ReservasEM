@@ -109,7 +109,7 @@ fun EditarCanchaScreen(
                             border = BorderStroke(1.2.dp, MilitaryGoldGalon),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(46.dp)
+                                .heightIn(min = 46.dp)
                         ) {
                             Text("GUARDAR ESTADO EN ROOM", fontWeight = FontWeight.ExtraBold)
                         }

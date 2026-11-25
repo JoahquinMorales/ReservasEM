@@ -9,6 +9,9 @@ import androidx.room.Update
 import cl.duoc.reservasem.model.CanchaModel
 import cl.duoc.reservasem.model.EquipoModel
 import cl.duoc.reservasem.model.EventoModel
+import cl.duoc.reservasem.model.ListaEsperaModel
+import cl.duoc.reservasem.model.NotificacionModel
+import cl.duoc.reservasem.model.PartidoTorneoModel
 import cl.duoc.reservasem.model.ReservaModel
 import cl.duoc.reservasem.model.UsuarioModel
 import kotlinx.coroutines.flow.Flow
@@ -70,16 +73,46 @@ interface AppDao {
     @Query("SELECT * FROM reservas WHERE id = :reservaId LIMIT 1")
     suspend fun obtenerReservaPorId(reservaId: Int): ReservaModel?
 
+    @Query("SELECT * FROM reservas WHERE UPPER(codigoPase) = UPPER(:codigo) LIMIT 1")
+    suspend fun obtenerReservaPorCodigoPase(codigo: String): ReservaModel?
+
+    @Query(
+        """
+        SELECT * FROM reservas
+        WHERE canchaId = :canchaId
+        AND estado != 'RECHAZADA'
+        """
+    )
+    suspend fun obtenerReservasActivasDeCancha(canchaId: Int): List<ReservaModel>
+
     @Query(
         """
         SELECT COUNT(*) FROM reservas 
         WHERE canchaId = :canchaId 
-        AND diaSemana = :dia 
+        AND ((:fecha != '' AND fecha = :fecha) OR (:fecha = '' AND diaSemana = :dia))
         AND bloqueHorario = :bloque 
         AND estado != 'RECHAZADA'
         """
     )
-    suspend fun contarReservasEnBloque(canchaId: Int, dia: String, bloque: String): Int
+    suspend fun contarReservasEnBloque(canchaId: Int, fecha: String, dia: String, bloque: String): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM reservas 
+        WHERE canchaId = :canchaId 
+        AND id != :excluirId
+        AND ((:fecha != '' AND fecha = :fecha) OR (:fecha = '' AND diaSemana = :dia))
+        AND bloqueHorario = :bloque 
+        AND estado != 'RECHAZADA'
+        """
+    )
+    suspend fun contarReservasEnBloqueExcluyendo(
+        canchaId: Int,
+        excluirId: Int,
+        fecha: String,
+        dia: String,
+        bloque: String
+    ): Int
 
     @Query("SELECT COUNT(*) FROM reservas")
     suspend fun contarReservas(): Int
@@ -96,7 +129,56 @@ interface AppDao {
     @Delete
     suspend fun eliminarReserva(reserva: ReservaModel)
 
-    // ================= EVENTOS Y EQUIPOS =================
+    // ================= LISTA DE ESPERA =================
+    @Query("SELECT * FROM lista_espera ORDER BY id DESC")
+    fun obtenerTodaLaListaEspera(): Flow<List<ListaEsperaModel>>
+
+    @Query(
+        """
+        SELECT * FROM lista_espera
+        WHERE canchaId = :canchaId
+        AND ((:fecha != '' AND fecha = :fecha) OR (:fecha = '' AND diaSemana = :dia))
+        AND bloqueHorario = :bloque
+        AND estado = 'EN_ESPERA'
+        ORDER BY id ASC
+        """
+    )
+    suspend fun obtenerEsperandoParaBloque(
+        canchaId: Int,
+        fecha: String,
+        dia: String,
+        bloque: String
+    ): List<ListaEsperaModel>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertarListaEspera(item: ListaEsperaModel): Long
+
+    @Update
+    suspend fun actualizarListaEspera(item: ListaEsperaModel)
+
+    @Delete
+    suspend fun eliminarListaEspera(item: ListaEsperaModel)
+
+    // ================= NOTIFICACIONES =================
+    @Query("SELECT * FROM notificaciones ORDER BY id DESC")
+    fun obtenerTodasLasNotificaciones(): Flow<List<NotificacionModel>>
+
+    @Query("SELECT COUNT(*) FROM notificaciones")
+    suspend fun contarNotificaciones(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertarNotificacion(notificacion: NotificacionModel): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertarNotificacionesIniciales(notificaciones: List<NotificacionModel>)
+
+    @Query("UPDATE notificaciones SET leida = 1 WHERE id = :notificacionId")
+    suspend fun marcarNotificacionLeida(notificacionId: Int)
+
+    @Query("UPDATE notificaciones SET leida = 1")
+    suspend fun marcarTodasNotificacionesLeidas()
+
+    // ================= EVENTOS, EQUIPOS Y PARTIDOS =================
     @Query("SELECT * FROM eventos ORDER BY id DESC")
     fun obtenerTodosLosEventos(): Flow<List<EventoModel>>
 
@@ -117,4 +199,19 @@ interface AppDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertarEquiposIniciales(equipos: List<EquipoModel>)
+
+    @Query("SELECT * FROM partidos_torneo ORDER BY id ASC")
+    fun obtenerTodosLosPartidos(): Flow<List<PartidoTorneoModel>>
+
+    @Query("SELECT COUNT(*) FROM partidos_torneo")
+    suspend fun contarPartidos(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertarPartido(partido: PartidoTorneoModel): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertarPartidosIniciales(partidos: List<PartidoTorneoModel>)
+
+    @Update
+    suspend fun actualizarPartido(partido: PartidoTorneoModel)
 }

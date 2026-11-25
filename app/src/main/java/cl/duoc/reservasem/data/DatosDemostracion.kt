@@ -3,6 +3,9 @@ package cl.duoc.reservasem.data
 import cl.duoc.reservasem.model.CanchaModel
 import cl.duoc.reservasem.model.EquipoModel
 import cl.duoc.reservasem.model.EventoModel
+import cl.duoc.reservasem.model.Horarios
+import cl.duoc.reservasem.model.NotificacionModel
+import cl.duoc.reservasem.model.PartidoTorneoModel
 import cl.duoc.reservasem.model.ReservaModel
 import cl.duoc.reservasem.model.UsuarioModel
 
@@ -190,71 +193,104 @@ object DatosDemostracion {
         )
     )
 
-    val reservasIniciales = listOf(
-        ReservaModel(
-            id = 1,
-            canchaId = 1,
-            nombreCancha = "Cancha de Fútbol Principal (Estadio Militar)",
-            correoUsuario = "cadete@escuelamilitar.cl",
-            nombreSolicitante = "Cadete 3er Año Ignacio Rojas",
-            tipoSolicitante = "Cadete",
-            diaSemana = "Martes",
-            bloqueHorario = "16:15 - 17:45",
-            motivoActividad = "Entrenamiento Selección de Fútbol Inter-Escuelas",
-            estado = "APROBADA",
-            motivoRechazo = "",
-            tieneCredencial = true
-        ),
-        ReservaModel(
-            id = 2,
-            canchaId = 5,
-            nombreCancha = "Gimnasio Polideportivo Central",
-            correoUsuario = "cadete@escuelamilitar.cl",
-            nombreSolicitante = "Cadete 3er Año Ignacio Rojas",
-            tipoSolicitante = "Rama Deportiva",
-            diaSemana = "Jueves",
-            bloqueHorario = "18:00 - 19:30",
-            motivoActividad = "Preparación física de compañía y básquetbol",
-            estado = "PENDIENTE",
-            motivoRechazo = "",
-            tieneCredencial = true
-        ),
-        ReservaModel(
-            id = 3,
-            canchaId = 9,
-            nombreCancha = "Polígono de Tiro Deportivo Cubierto",
-            correoUsuario = "profesor.atletismo@escuelamilitar.cl",
-            nombreSolicitante = "Prof. Carlos Valdivia",
-            tipoSolicitante = "Profesor",
-            diaSemana = "Viernes",
-            bloqueHorario = "09:45 - 11:15",
-            motivoActividad = "Práctica selectiva de Pentatlón Militar",
-            estado = "RECHAZADA",
-            motivoRechazo = "Prioridad de instrucción reglamentaria de 4to año",
-            tieneCredencial = false
-        )
-    )
+    val reservasIniciales: List<ReservaModel>
+        get() {
+            val fechaMartes = Horarios.proximaFechaParaDia("Martes")
+            val fechaJueves = Horarios.proximaFechaParaDia("Jueves")
+            val fechaViernes = Horarios.proximaFechaParaDia("Viernes")
+            return listOf(
+                ReservaModel(
+                    id = 1,
+                    canchaId = 1,
+                    nombreCancha = "Cancha de Fútbol Principal (Estadio Militar)",
+                    correoUsuario = "cadete@escuelamilitar.cl",
+                    nombreSolicitante = "Cadete 3er Año Ignacio Rojas",
+                    tipoSolicitante = "Cadete Escuela Militar • 1ra Compañía EM",
+                    diaSemana = "Martes",
+                    bloqueHorario = "16:15 - 17:45",
+                    motivoActividad = "Entrenamiento Selección de Fútbol Inter-Escuelas",
+                    estado = "APROBADA",
+                    motivoRechazo = "",
+                    tieneCredencial = true,
+                    fecha = fechaMartes,
+                    codigoPase = "EM-PASE-001-4821",
+                    cantidadAsistentes = 22,
+                    nominaParticipantes = "Ignacio Rojas | 20.412.331-K\nMatías Herrera | 20.998.112-4\nDiego Fuentes | 21.104.552-9",
+                    implementosSolicitados = "Balones, Petos, Conos",
+                    estadoAsistencia = "ASISTIO",
+                    horaCheckIn = "16:08"
+                ),
+                ReservaModel(
+                    id = 2,
+                    canchaId = 5,
+                    nombreCancha = "Gimnasio Polideportivo Central",
+                    correoUsuario = "cadete@escuelamilitar.cl",
+                    nombreSolicitante = "Cadete 3er Año Ignacio Rojas",
+                    tipoSolicitante = "Rama Deportiva / Seleccionado EM",
+                    diaSemana = "Jueves",
+                    bloqueHorario = "18:00 - 19:30",
+                    motivoActividad = "Preparación física de compañía y básquetbol",
+                    estado = "PENDIENTE",
+                    motivoRechazo = "",
+                    tieneCredencial = true,
+                    fecha = fechaJueves,
+                    codigoPase = "EM-PASE-002-7390",
+                    cantidadAsistentes = 15,
+                    implementosSolicitados = "Balones, Cronómetro"
+                ),
+                ReservaModel(
+                    id = 3,
+                    canchaId = 9,
+                    nombreCancha = "Polígono de Tiro Deportivo Cubierto",
+                    correoUsuario = "profesor.atletismo@escuelamilitar.cl",
+                    nombreSolicitante = "Prof. Carlos Valdivia",
+                    tipoSolicitante = "Profesor / Instructor Militar",
+                    diaSemana = "Viernes",
+                    bloqueHorario = "09:45 - 11:15",
+                    motivoActividad = "Práctica selectiva de Pentatlón Militar",
+                    estado = "RECHAZADA",
+                    motivoRechazo = "Prioridad de instrucción reglamentaria de 4to año",
+                    tieneCredencial = false,
+                    fecha = fechaViernes,
+                    codigoPase = "EM-PASE-003-2154",
+                    cantidadAsistentes = 10
+                )
+            )
+        }
 
-    val eventosIniciales = listOf(
-        EventoModel(
-            id = 1,
-            titulo = "Torneo Inter-Escuelas Matrices",
-            disciplina = "Pentatlón Militar y Atletismo",
-            recinto = "Pista Atlética Sintética 400m",
-            fecha = "Viernes 15 Nov • 08:30 hrs",
-            organizador = "Jefatura de Deportes EM",
-            estado = "CONFIRMADO"
-        ),
-        EventoModel(
-            id = 2,
-            titulo = "Campeonato Interno Inter-Compañías",
-            disciplina = "Fútbol y Rugby",
-            recinto = "Cancha de Fútbol Principal (Estadio Militar)",
-            fecha = "Miércoles 20 Nov • 16:15 hrs",
-            organizador = "1ra Compañía de Cadetes",
-            estado = "INSCRIPCIONES ABIERTAS"
-        )
-    )
+    val eventosIniciales: List<EventoModel>
+        get() {
+            val fechaViernes = Horarios.proximaFechaParaDia("Viernes")
+            val fechaMiercoles = Horarios.proximaFechaParaDia("Miércoles")
+            return listOf(
+                EventoModel(
+                    id = 1,
+                    titulo = "Torneo Inter-Escuelas Matrices",
+                    disciplina = "Pentatlón Militar y Atletismo",
+                    recinto = "Pista Atlética Sintética 400m",
+                    fecha = "${Horarios.formatearFechaCorta(fechaViernes)} • 08:00 - 09:30",
+                    organizador = "Jefatura de Deportes EM",
+                    estado = "CONFIRMADO",
+                    canchaId = 3,
+                    fechaIso = fechaViernes,
+                    bloqueHorario = "08:00 - 09:30",
+                    cupoMaximoEquipos = 6
+                ),
+                EventoModel(
+                    id = 2,
+                    titulo = "Campeonato Interno Inter-Compañías",
+                    disciplina = "Fútbol y Rugby",
+                    recinto = "Cancha de Fútbol Principal (Estadio Militar)",
+                    fecha = "${Horarios.formatearFechaCorta(fechaMiercoles)} • 16:15 - 17:45",
+                    organizador = "1ra Compañía de Cadetes",
+                    estado = "INSCRIPCIONES ABIERTAS",
+                    canchaId = 1,
+                    fechaIso = fechaMiercoles,
+                    bloqueHorario = "16:15 - 17:45",
+                    cupoMaximoEquipos = 8
+                )
+            )
+        }
 
     val equiposIniciales = listOf(
         EquipoModel(
@@ -263,15 +299,85 @@ object DatosDemostracion {
             compania = "1ra Compañía",
             capitan = "Cadete Ignacio Rojas",
             disciplina = "Fútbol",
-            integrantes = 16
+            integrantes = 16,
+            eventoId = 2
         ),
         EquipoModel(
             id = 2,
+            nombreEquipo = "Escuadra Halcones 2da Cía",
+            compania = "2da Compañía",
+            capitan = "Cadete Benjamín Soto",
+            disciplina = "Fútbol",
+            integrantes = 15,
+            eventoId = 2
+        ),
+        EquipoModel(
+            id = 3,
             nombreEquipo = "Rama Pentatlón EM",
             compania = "Selección Institucional",
             capitan = "Subalférez Martín Soto",
             disciplina = "Pentatlón Militar",
-            integrantes = 12
+            integrantes = 12,
+            eventoId = 1
         )
     )
+
+    val partidosIniciales = listOf(
+        PartidoTorneoModel(
+            id = 1,
+            eventoId = 2,
+            ronda = "Fecha 1",
+            equipoLocal = "Escuadra Cóndores 1ra Cía",
+            equipoVisitante = "Escuadra Halcones 2da Cía",
+            marcadorLocal = 3,
+            marcadorVisitante = 1,
+            estado = "FINALIZADO",
+            horario = "Miércoles 16:15"
+        ),
+        PartidoTorneoModel(
+            id = 2,
+            eventoId = 2,
+            ronda = "Semifinal",
+            equipoLocal = "Escuadra Cóndores 1ra Cía",
+            equipoVisitante = "3ra Compañía EM",
+            marcadorLocal = null,
+            marcadorVisitante = null,
+            estado = "PROGRAMADO",
+            horario = "Viernes 16:15"
+        ),
+        PartidoTorneoModel(
+            id = 3,
+            eventoId = 1,
+            ronda = "Serie Clasificatoria",
+            equipoLocal = "Rama Pentatlón EM",
+            equipoVisitante = "Escuela Naval Invitada",
+            marcadorLocal = null,
+            marcadorVisitante = null,
+            estado = "PROGRAMADO",
+            horario = "Viernes 08:00"
+        )
+    )
+
+    val notificacionesIniciales: List<NotificacionModel>
+        get() = listOf(
+            NotificacionModel(
+                id = 1,
+                correoDestino = "cadete@escuelamilitar.cl",
+                titulo = "Reserva Aprobada • Estadio Militar",
+                mensaje = "Tu reserva en Cancha de Fútbol Principal fue autorizada. Ya puedes mostrar tu Pase QR en guardia.",
+                tipo = "RESERVA",
+                leida = false,
+                fechaHora = Horarios.ahoraFormateado(),
+                reservaId = 1
+            ),
+            NotificacionModel(
+                id = 2,
+                correoDestino = "TODOS",
+                titulo = "Mantención Programada • Piscina Olímpica",
+                mensaje = "La Piscina Olímpica Temperada se encuentra temporalmente en tratamiento químico y mantención de calderas.",
+                tipo = "MANTENCION",
+                leida = false,
+                fechaHora = Horarios.ahoraFormateado()
+            )
+        )
 }

@@ -22,8 +22,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cl.duoc.reservasem.model.ReservaModel
 import cl.duoc.reservasem.model.Validadores
 import cl.duoc.reservasem.navigation.Rutas
@@ -32,6 +32,7 @@ import cl.duoc.reservasem.ui.components.BadgeEstado
 import cl.duoc.reservasem.ui.components.CampoTextoTactico
 import cl.duoc.reservasem.ui.components.EncabezadoSeccionTactico
 import cl.duoc.reservasem.ui.components.KpiCardTactica
+import cl.duoc.reservasem.ui.components.TextoAjustable
 import cl.duoc.reservasem.ui.components.agendarEnGoogleCalendar
 import cl.duoc.reservasem.ui.theme.BadgeAprobadaCamuflaje
 import cl.duoc.reservasem.ui.theme.BadgePendienteAmbar
@@ -140,12 +141,33 @@ fun AdminScreen(
                 .padding(padding)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(bottom = 18.dp)
+            contentPadding = PaddingValues(bottom = 84.dp)
         ) {
+            // Botón destacado de Escáner QR Control de Guardia
+            item {
+                Button(
+                    onClick = { onNavegar(Rutas.ESCANER_QR) },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = BadgeAprobadaCamuflaje),
+                    border = BorderStroke(1.2.dp, MilitaryGoldGalon),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = MilitaryGoldGalon)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "ABRIR ESCÁNER QR • CONTROL DE GUARDIA",
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
+                    )
+                }
+            }
+
             item {
                 EncabezadoSeccionTactico(
                     titulo = "Resumen Operativo en Tiempo Real",
-                    accionTexto = "Ver Reportes",
+                    accionTexto = "Reportes PDF/CSV",
                     onAccionClick = { onNavegar(Rutas.REPORTES) }
                 )
                 Row(
@@ -180,16 +202,15 @@ fun AdminScreen(
                         modifier = Modifier.weight(1f)
                     )
                     KpiCardTactica(
-                        titulo = "En Mantención",
-                        valor = "${resumen.canchasEnMantencion}",
-                        icono = Icons.Default.Build,
-                        colorAcento = BadgeRechazadaOxido,
+                        titulo = "Check-In Hoy",
+                        valor = "${resumen.reservasConCheckIn}",
+                        icono = Icons.Default.QrCode2,
+                        colorAcento = MilitaryGoldGalon,
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
 
-            // Alerta destacada cuando hay nuevos usuarios pendientes de confirmación
             if (resumen.usuariosPendientesAprobacion > 0) {
                 item {
                     OutlinedCard(
@@ -226,7 +247,7 @@ fun AdminScreen(
                                         color = MilitaryGoldGalon
                                     )
                                     Text(
-                                        text = "Existen cuentas institucionales esperando aprobación de mando",
+                                        text = "Existen cuentas esperando aprobación de mando",
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }
@@ -250,6 +271,7 @@ fun AdminScreen(
                         onClick = { onNavegar(Rutas.INSTALACIONES_ADMIN) },
                         shape = RoundedCornerShape(8.dp),
                         border = BorderStroke(1.dp, MilitaryGoldGalon),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
@@ -259,17 +281,18 @@ fun AdminScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(
+                        TextoAjustable(
                             text = "MANTENCIÓN (${resumen.totalCanchas})",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1
+                            minFontSize = 9.sp
                         )
                     }
                     OutlinedButton(
                         onClick = { onNavegar(Rutas.USUARIOS_ADMIN) },
                         shape = RoundedCornerShape(8.dp),
                         border = BorderStroke(1.dp, MilitaryGoldGalon),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
@@ -279,11 +302,11 @@ fun AdminScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(
+                        TextoAjustable(
                             text = "USUARIOS (${resumen.totalUsuariosRegistrados})",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1
+                            minFontSize = 9.sp
                         )
                     }
                 }
@@ -307,12 +330,11 @@ fun AdminScreen(
                         reservaARechazar = reserva
                     },
                     onSincronizarCalendar = {
-                        agendarEnGoogleCalendar(
-                            context = context,
-                            reserva = reserva,
-                            esAdmin = true
-                        )
-                    }
+                        agendarEnGoogleCalendar(context = context, reserva = reserva, esAdmin = true)
+                    },
+                    onCheckIn = { adminViewModel.registrarCheckIn(reserva) },
+                    onNoShow = { adminViewModel.marcarNoShow(reserva) },
+                    onToggleImplementos = { adminViewModel.alternarImplementosDevueltos(reserva) }
                 )
             }
         }
@@ -324,7 +346,10 @@ fun TarjetaReservaAdmin(
     reserva: ReservaModel,
     onAprobar: () -> Unit,
     onRechazar: () -> Unit,
-    onSincronizarCalendar: () -> Unit
+    onSincronizarCalendar: () -> Unit,
+    onCheckIn: (() -> Unit)? = null,
+    onNoShow: (() -> Unit)? = null,
+    onToggleImplementos: (() -> Unit)? = null
 ) {
     val borderColor by animateColorAsState(
         targetValue = when (reserva.estado.uppercase()) {
@@ -379,8 +404,6 @@ fun TarjetaReservaAdmin(
                     text = reserva.nombreCancha,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -395,29 +418,39 @@ fun TarjetaReservaAdmin(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "ESTAMENTO: ${reserva.tipoSolicitante}",
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = "HORARIO: ${reserva.diaSemana} • ${reserva.bloqueHorario}",
+                text = "HORARIO: ${reserva.fechaVisible()} • ${reserva.bloqueHorario} • ${reserva.cantidadAsistentes} pers.",
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.ExtraBold,
                 color = MilitaryGoldGalon
             )
             Text(
-                text = "ACTIVIDAD: ${reserva.motivoActividad}",
+                text = "ACTIVIDAD: ${reserva.motivoActividad} • Folio ${reserva.codigoPaseEfectivo()}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            if (reserva.tieneCredencial) {
-                Spacer(modifier = Modifier.height(4.dp))
+            if (reserva.implementosSolicitados.isNotBlank()) {
+                val devTxt = if (reserva.implementosDevueltos) "Devueltos ✔" else "En préstamo"
                 Text(
-                    text = "✔ Credencial institucional adjunta verificada",
+                    text = "IMPLEMENTOS: ${reserva.implementosSolicitados} ($devTxt)",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (reserva.implementosDevueltos) VibrantMilitaryGreen else BadgePendienteAmbar
+                )
+            }
+
+            if (reserva.estadoAsistencia == "ASISTIO") {
+                Text(
+                    text = "✔ Check-In confirmado (${reserva.horaCheckIn} hrs)",
                     style = MaterialTheme.typography.labelSmall,
                     color = VibrantMilitaryGreen,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            } else if (reserva.estadoAsistencia == "NO_SHOW") {
+                Text(
+                    text = "✖ Marcada como No-Show",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = BadgeRechazadaOxido,
                     fontWeight = FontWeight.ExtraBold
                 )
             }
@@ -441,10 +474,7 @@ fun TarjetaReservaAdmin(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(
-                thickness = 0.6.dp,
-                color = MilitaryGoldGalon.copy(alpha = 0.28f)
-            )
+            HorizontalDivider(thickness = 0.6.dp, color = MilitaryGoldGalon.copy(alpha = 0.28f))
             Spacer(modifier = Modifier.height(8.dp))
 
             Row(
@@ -458,23 +488,28 @@ fun TarjetaReservaAdmin(
                         shape = RoundedCornerShape(6.dp),
                         border = BorderStroke(1.dp, MilitaryGoldGalon.copy(alpha = 0.7f)),
                         colors = ButtonDefaults.buttonColors(containerColor = BadgeAprobadaCamuflaje),
-                        contentPadding = PaddingValues(vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(36.dp)
+                            .heightIn(min = 38.dp)
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("APROBAR", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold)
+                        TextoAjustable(
+                            text = "APROBAR",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            minFontSize = 9.sp
+                        )
                     }
                     OutlinedButton(
                         onClick = onRechazar,
                         shape = RoundedCornerShape(6.dp),
                         border = BorderStroke(1.dp, BadgeRechazadaOxido),
-                        contentPadding = PaddingValues(vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(36.dp)
+                            .heightIn(min = 38.dp)
                     ) {
                         Icon(
                             Icons.Default.Close,
@@ -483,38 +518,62 @@ fun TarjetaReservaAdmin(
                             tint = BadgeRechazadaOxido
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(
+                        TextoAjustable(
                             text = "RECHAZAR",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = BadgeRechazadaOxido
+                            color = BadgeRechazadaOxido,
+                            minFontSize = 9.sp
+                        )
+                    }
+                } else if (reserva.estado == "APROBADA" && reserva.estadoAsistencia == "PENDIENTE" && onCheckIn != null) {
+                    Button(
+                        onClick = onCheckIn,
+                        shape = RoundedCornerShape(6.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BadgeAprobadaCamuflaje),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 38.dp)
+                    ) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        TextoAjustable(
+                            text = "CHECK-IN",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            minFontSize = 9.sp
+                        )
+                    }
+                    if (onNoShow != null) {
+                        OutlinedButton(
+                            onClick = onNoShow,
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, BadgeRechazadaOxido),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 38.dp)
+                        ) {
+                            Text("NO-SHOW", style = MaterialTheme.typography.labelSmall, color = BadgeRechazadaOxido, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                if (reserva.implementosSolicitados.isNotBlank() && onToggleImplementos != null) {
+                    IconButton(onClick = onToggleImplementos) {
+                        Icon(
+                            imageVector = if (reserva.implementosDevueltos) Icons.Default.Inventory else Icons.Default.Sports,
+                            contentDescription = "Marcar devolución implementos",
+                            tint = if (reserva.implementosDevueltos) VibrantMilitaryGreen else MilitaryGoldGalon
                         )
                     }
                 }
 
-                OutlinedButton(
-                    onClick = onSincronizarCalendar,
-                    shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(1.dp, MilitaryGoldGalon),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier
-                        .then(if (reserva.estado != "PENDIENTE") Modifier.fillMaxWidth() else Modifier)
-                        .height(36.dp)
-                ) {
+                IconButton(onClick = onSincronizarCalendar) {
                     Icon(
                         imageVector = Icons.Default.CalendarMonth,
                         contentDescription = "Agendar en Google Calendar",
-                        modifier = Modifier.size(16.dp),
                         tint = MilitaryGoldGalon
                     )
-                    if (reserva.estado != "PENDIENTE") {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "AGENDAR EN GOOGLE CALENDAR",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
                 }
             }
         }

@@ -30,24 +30,30 @@ data class NuevaReservaErrores(
     val correoSolicitanteError: String? = null,
     val motivoError: String? = null,
     val credencialError: String? = null,
-    val conflictoHorarioError: String? = null
+    val conflictoHorarioError: String? = null,
+    val asistentesError: String? = null
 )
 
 data class NuevaReservaUiState(
     val canchaSeleccionadaId: Int = 1,
-    val nombreCanchaSeleccionada: String = "Cancha de Fútbol Principal",
+    val nombreCanchaSeleccionada: String = "Cancha de Fútbol Principal (Estadio Militar)",
+    val capacidadMaximaCancha: Int = 44,
     val nombreSolicitante: String = "",
     val correoSolicitante: String = "",
-    val tipoSolicitante: String = "Cadete",
-    val diaSemana: String = "Lunes",
+    val tipoSolicitante: String = "Cadete Escuela Militar",
+    val fecha: String = Horarios.fechaHoyHabilIso(),
+    val diaSemana: String = Horarios.diaSemanaDeFecha(Horarios.hoyHabil()),
     val bloqueHorario: String = "08:00 - 09:30",
     val motivoActividad: String = "",
+    val cantidadAsistentes: Int = 10,
+    val nominaParticipantes: List<String> = emptyList(),
+    val implementosSeleccionados: Set<String> = emptySet(),
+    val semanasRecurrencia: Int = 1, // 1 = única, 2 = 2 semanas, 4 = 4 semanas
     val tieneCredencialCapturada: Boolean = false,
     val errores: NuevaReservaErrores = NuevaReservaErrores(),
     val reservaGuardadaExito: Boolean = false,
     val mensajeEstado: String? = null
 ) {
-    // Compatibilidad directa con accesos rápidos de error
     val nombreError: String? get() = errores.nombreSolicitanteError
     val correoError: String? get() = errores.correoSolicitanteError
     val motivoError: String? get() = errores.motivoError
@@ -62,6 +68,7 @@ data class CrearEquipoErrores(
 )
 
 data class CrearEquipoUiState(
+    val eventoId: Int = 0,
     val nombreEquipo: String = "",
     val compania: String = "1ra Compañía",
     val capitan: String = "",
@@ -73,7 +80,8 @@ data class CrearEquipoUiState(
 
 data class ReprogramarReservaUiState(
     val reservaId: Int = 0,
-    val nuevoDia: String = "Lunes",
+    val nuevaFecha: String = Horarios.fechaHoyHabilIso(),
+    val nuevoDia: String = Horarios.diaSemanaDeFecha(Horarios.hoyHabil()),
     val nuevoBloque: String = "08:00 - 09:30",
     val nuevoMotivo: String = "",
     val motivoError: String? = null,
@@ -92,9 +100,14 @@ data class CrearEventoErrores(
 data class CrearEventoUiState(
     val titulo: String = "",
     val disciplina: String = "",
-    val recinto: String = "Estadio / Cancha de Fútbol y Atletismo",
-    val fecha: String = "Viernes 16:00 hrs",
+    val canchaId: Int = 1,
+    val recinto: String = "Cancha de Fútbol Principal (Estadio Militar)",
+    val fechaIso: String = Horarios.fechaHoyHabilIso(),
+    val bloqueHorario: String = "16:15 - 17:45",
+    val fecha: String = "${Horarios.formatearFechaCorta(Horarios.fechaHoyHabilIso())} • 16:15 hrs",
     val organizador: String = "Jefatura de Deportes EM",
+    val cupoMaximoEquipos: Int = 8,
+    val bloquearRecintoAutomaticamente: Boolean = true,
     val errores: CrearEventoErrores = CrearEventoErrores(),
     val guardadoExito: Boolean = false
 )

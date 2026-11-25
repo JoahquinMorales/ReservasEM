@@ -17,6 +17,7 @@ fun agendarEnGoogleCalendar(
     esAdmin: Boolean
 ) {
     val (inicioMillis, finMillis) = calcularRangoHorarioReservaMillis(
+        fechaIso = reserva.fecha,
         diaSemana = reserva.diaSemana,
         bloqueHorario = reserva.bloqueHorario
     )
@@ -28,10 +29,14 @@ fun agendarEnGoogleCalendar(
         appendLine("• Recinto Deportivo: ${reserva.nombreCancha}")
         appendLine("• Solicitante: ${reserva.nombreSolicitante} (${reserva.correoUsuario})")
         appendLine("• Estamento / Perfil: ${reserva.tipoSolicitante}")
-        appendLine("• Día y Bloque: ${reserva.diaSemana} | ${reserva.bloqueHorario}")
+        appendLine("• Fecha y Bloque: ${reserva.fechaVisible()} | ${reserva.bloqueHorario}")
+        appendLine("• Asistentes: ${reserva.cantidadAsistentes} personas")
+        if (reserva.implementosSolicitados.isNotBlank()) {
+            appendLine("• Implementos: ${reserva.implementosSolicitados}")
+        }
         appendLine("• Motivo / Actividad: ${reserva.motivoActividad}")
+        appendLine("• Folio Pase QR: ${reserva.codigoPaseEfectivo()}")
         appendLine("• Estado Oficial: ${reserva.estado}")
-        appendLine("• Credencial Verificada: ${if (reserva.tieneCredencial) "Sí" else "Pendiente"}")
         if (reserva.motivoRechazo.isNotBlank()) {
             appendLine("• Observación Mando: ${reserva.motivoRechazo}")
         }
@@ -61,21 +66,26 @@ fun agendarEnGoogleCalendar(
 }
 
 private fun calcularRangoHorarioReservaMillis(
+    fechaIso: String,
     diaSemana: String,
     bloqueHorario: String
 ): Pair<Long, Long> {
     val calendar = Calendar.getInstance()
-    val targetDayOfWeek = when (diaSemana.lowercase()) {
-        "lunes" -> Calendar.MONDAY
-        "martes" -> Calendar.TUESDAY
-        "miércoles", "miercoles" -> Calendar.WEDNESDAY
-        "jueves" -> Calendar.THURSDAY
-        "viernes" -> Calendar.FRIDAY
-        else -> Calendar.MONDAY
-    }
-
-    while (calendar.get(Calendar.DAY_OF_WEEK) != targetDayOfWeek) {
-        calendar.add(Calendar.DAY_OF_YEAR, 1)
+    val fechaParsed = cl.duoc.reservasem.model.Horarios.parsearFechaIso(fechaIso)
+    if (fechaParsed != null) {
+        calendar.set(fechaParsed.year, fechaParsed.monthValue - 1, fechaParsed.dayOfMonth)
+    } else {
+        val targetDayOfWeek = when (diaSemana.lowercase()) {
+            "lunes" -> Calendar.MONDAY
+            "martes" -> Calendar.TUESDAY
+            "miércoles", "miercoles" -> Calendar.WEDNESDAY
+            "jueves" -> Calendar.THURSDAY
+            "viernes" -> Calendar.FRIDAY
+            else -> Calendar.MONDAY
+        }
+        while (calendar.get(Calendar.DAY_OF_WEEK) != targetDayOfWeek) {
+            calendar.add(Calendar.DAY_OF_YEAR, 1)
+        }
     }
 
     val partes = bloqueHorario.split("-").map { it.trim() }

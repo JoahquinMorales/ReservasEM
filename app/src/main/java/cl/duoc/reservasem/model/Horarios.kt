@@ -1,5 +1,11 @@
 package cl.duoc.reservasem.model
 
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
 data class GrupoTipoSolicitante(
     val idGrupo: String,
     val tituloGrupo: String,
@@ -25,6 +31,109 @@ object Horarios {
         "18:00 - 19:30",
         "19:00 - 20:30"
     )
+
+    val implementosDisponibles = listOf(
+        "Balones",
+        "Petos",
+        "Conos",
+        "Mallas / Redes",
+        "Cronómetro",
+        "Raquetas",
+        "Colchonetas",
+        "Botiquín"
+    )
+
+    val motivosRapidosReserva = listOf(
+        "Entrenamiento de rama",
+        "Partido amistoso",
+        "Preparación física",
+        "Práctica de compañía",
+        "Actividad de convenio"
+    )
+
+    private val localeEs = Locale("es", "CL")
+    private val formatoIso = DateTimeFormatter.ISO_LOCAL_DATE
+    private val formatoCorto = DateTimeFormatter.ofPattern("EEE dd MMM", localeEs)
+    private val formatoLargo = DateTimeFormatter.ofPattern("EEEE dd 'de' MMMM", localeEs)
+    private val formatoHoraFecha = DateTimeFormatter.ofPattern("dd/MM HH:mm", localeEs)
+
+    fun hoyHabil(): LocalDate {
+        var fecha = LocalDate.now()
+        while (fecha.dayOfWeek == DayOfWeek.SATURDAY || fecha.dayOfWeek == DayOfWeek.SUNDAY) {
+            fecha = fecha.plusDays(1)
+        }
+        return fecha
+    }
+
+    fun fechaHoyHabilIso(): String = hoyHabil().format(formatoIso)
+
+    fun proximosDiasHabiles(cantidad: Int = 12): List<LocalDate> {
+        val resultado = mutableListOf<LocalDate>()
+        var cursor = LocalDate.now()
+        while (resultado.size < cantidad) {
+            if (cursor.dayOfWeek != DayOfWeek.SATURDAY && cursor.dayOfWeek != DayOfWeek.SUNDAY) {
+                resultado.add(cursor)
+            }
+            cursor = cursor.plusDays(1)
+        }
+        return resultado
+    }
+
+    fun diaSemanaDeFecha(fecha: LocalDate): String {
+        return when (fecha.dayOfWeek) {
+            DayOfWeek.MONDAY -> "Lunes"
+            DayOfWeek.TUESDAY -> "Martes"
+            DayOfWeek.WEDNESDAY -> "Miércoles"
+            DayOfWeek.THURSDAY -> "Jueves"
+            DayOfWeek.FRIDAY -> "Viernes"
+            DayOfWeek.SATURDAY -> "Sábado"
+            DayOfWeek.SUNDAY -> "Domingo"
+        }
+    }
+
+    fun parsearFechaIso(fechaIso: String): LocalDate? {
+        return try {
+            if (fechaIso.isBlank()) null else LocalDate.parse(fechaIso, formatoIso)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun formatearFechaCorta(fechaIso: String): String {
+        val parsed = parsearFechaIso(fechaIso) ?: return fechaIso
+        return parsed.format(formatoCorto)
+            .replace(".", "")
+            .replaceFirstChar { it.uppercaseChar() }
+    }
+
+    fun formatearFechaLarga(fechaIso: String): String {
+        val parsed = parsearFechaIso(fechaIso) ?: return fechaIso
+        return parsed.format(formatoLargo)
+            .replaceFirstChar { it.uppercaseChar() }
+    }
+
+    fun proximaFechaParaDia(diaSemana: String): String {
+        val objetivo = when (diaSemana.lowercase()) {
+            "lunes" -> DayOfWeek.MONDAY
+            "martes" -> DayOfWeek.TUESDAY
+            "miércoles", "miercoles" -> DayOfWeek.WEDNESDAY
+            "jueves" -> DayOfWeek.THURSDAY
+            "viernes" -> DayOfWeek.FRIDAY
+            else -> DayOfWeek.MONDAY
+        }
+        var cursor = LocalDate.now()
+        while (cursor.dayOfWeek != objetivo) {
+            cursor = cursor.plusDays(1)
+        }
+        return cursor.format(formatoIso)
+    }
+
+    fun sumarSemanas(fechaIso: String, semanas: Int): String {
+        val base = parsearFechaIso(fechaIso) ?: hoyHabil()
+        return base.plusWeeks(semanas.toLong()).format(formatoIso)
+    }
+
+    fun ahoraFormateado(): String = LocalDateTime.now().format(formatoHoraFecha)
 
     /**
      * Clasificación separada por tipo de institución, estamento militar,

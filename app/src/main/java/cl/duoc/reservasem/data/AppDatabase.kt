@@ -7,6 +7,9 @@ import androidx.room.RoomDatabase
 import cl.duoc.reservasem.model.CanchaModel
 import cl.duoc.reservasem.model.EquipoModel
 import cl.duoc.reservasem.model.EventoModel
+import cl.duoc.reservasem.model.ListaEsperaModel
+import cl.duoc.reservasem.model.NotificacionModel
+import cl.duoc.reservasem.model.PartidoTorneoModel
 import cl.duoc.reservasem.model.ReservaModel
 import cl.duoc.reservasem.model.UsuarioModel
 
@@ -16,9 +19,12 @@ import cl.duoc.reservasem.model.UsuarioModel
         CanchaModel::class,
         ReservaModel::class,
         EventoModel::class,
-        EquipoModel::class
+        EquipoModel::class,
+        ListaEsperaModel::class,
+        NotificacionModel::class,
+        PartidoTorneoModel::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

@@ -142,7 +142,8 @@ fun ImagenInteligente(
 
         // Controles de acción directa sobre APIs nativas del dispositivo
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Button(
@@ -159,8 +160,10 @@ fun ImagenInteligente(
                 },
                 shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(1.dp, MilitaryGoldGalon),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                modifier = Modifier.height(36.dp)
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 38.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.CameraAlt,
@@ -168,7 +171,7 @@ fun ImagenInteligente(
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(
+                TextoAjustable(
                     text = "CÁMARA NATIVA",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.ExtraBold
@@ -179,8 +182,10 @@ fun ImagenInteligente(
                 onClick = { galeriaLauncher.launch("image/*") },
                 shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(1.dp, MilitaryGoldGalon),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                modifier = Modifier.height(36.dp)
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 38.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.PhotoLibrary,
@@ -189,7 +194,7 @@ fun ImagenInteligente(
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(
+                TextoAjustable(
                     text = "ABRIR GALERÍA",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.ExtraBold

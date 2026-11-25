@@ -12,7 +12,11 @@ data class EventoModel(
     val recinto: String,
     val fecha: String,
     val organizador: String,
-    val estado: String = "PROGRAMADO"
+    val estado: String = "PROGRAMADO",
+    val canchaId: Int = 0,
+    val fechaIso: String = "",
+    val bloqueHorario: String = "",
+    val cupoMaximoEquipos: Int = 8
 )
 
 @Entity(tableName = "equipos")
@@ -23,5 +27,20 @@ data class EquipoModel(
     val compania: String,
     val capitan: String,
     val disciplina: String,
-    val integrantes: Int
+    val integrantes: Int,
+    val eventoId: Int = 0
+)
+
+@Entity(tableName = "partidos_torneo")
+data class PartidoTorneoModel(
+    @PrimaryKey(autoGenerate = true)
+    val id: Int = 0,
+    val eventoId: Int,
+    val ronda: String,
+    val equipoLocal: String,
+    val equipoVisitante: String,
+    val marcadorLocal: Int? = null,
+    val marcadorVisitante: Int? = null,
+    val estado: String = "PROGRAMADO", // PROGRAMADO, FINALIZADO
+    val horario: String = ""
 )

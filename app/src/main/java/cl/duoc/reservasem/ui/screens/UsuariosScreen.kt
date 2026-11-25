@@ -6,9 +6,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -25,10 +27,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cl.duoc.reservasem.model.UsuarioModel
 import cl.duoc.reservasem.ui.components.BadgeEstado
 import cl.duoc.reservasem.ui.components.EncabezadoSeccionTactico
 import cl.duoc.reservasem.ui.components.ScaffoldSecundario
+import cl.duoc.reservasem.ui.components.TextoAjustable
 import cl.duoc.reservasem.ui.theme.BadgeAprobadaCamuflaje
 import cl.duoc.reservasem.ui.theme.BadgePendienteAmbar
 import cl.duoc.reservasem.ui.theme.BadgeRechazadaOxido
@@ -69,7 +73,9 @@ fun UsuariosScreen(
         ) {
             // Filtros rápidos para confirmar nuevos usuarios
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
@@ -82,8 +88,7 @@ fun UsuariosScreen(
                             fontWeight = FontWeight.ExtraBold
                         )
                     },
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.weight(1f)
+                    shape = RoundedCornerShape(6.dp)
                 )
                 FilterChip(
                     selected = filtroEstado == "PENDIENTES",
@@ -105,8 +110,7 @@ fun UsuariosScreen(
                             )
                         }
                     } else null,
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.weight(1.2f)
+                    shape = RoundedCornerShape(6.dp)
                 )
                 FilterChip(
                     selected = filtroEstado == "CONFIRMADOS",
@@ -118,16 +122,17 @@ fun UsuariosScreen(
                             fontWeight = FontWeight.ExtraBold
                         )
                     },
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.weight(0.9f)
+                    shape = RoundedCornerShape(6.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             var filtroSector by remember { mutableStateOf("TODOS_SECTORES") }
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 listOf(
@@ -289,17 +294,18 @@ fun UsuariosScreen(
                                         onClick = { viewModel.confirmarUsuario(usuario) },
                                         shape = RoundedCornerShape(6.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = BadgeAprobadaCamuflaje),
-                                        contentPadding = PaddingValues(vertical = 6.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(36.dp)
+                                            .heightIn(min = 38.dp)
                                     ) {
                                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
+                                        TextoAjustable(
                                             text = "CONFIRMAR NUEVO USUARIO",
                                             style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.ExtraBold
+                                            fontWeight = FontWeight.ExtraBold,
+                                            minFontSize = 9.sp
                                         )
                                     }
                                     if (esPendiente) {
@@ -307,8 +313,8 @@ fun UsuariosScreen(
                                             onClick = { viewModel.rechazarUsuario(usuario) },
                                             shape = RoundedCornerShape(6.dp),
                                             border = BorderStroke(1.dp, BadgeRechazadaOxido),
-                                            contentPadding = PaddingValues(vertical = 6.dp),
-                                            modifier = Modifier.height(36.dp)
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                            modifier = Modifier.heightIn(min = 38.dp)
                                         ) {
                                             Icon(
                                                 Icons.Default.Close,
@@ -317,11 +323,12 @@ fun UsuariosScreen(
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
+                                            TextoAjustable(
                                                 text = "DENEGAR",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.ExtraBold,
-                                                color = BadgeRechazadaOxido
+                                                color = BadgeRechazadaOxido,
+                                                minFontSize = 9.sp
                                             )
                                         }
                                     }

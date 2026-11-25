@@ -19,6 +19,7 @@ import cl.duoc.reservasem.ui.screens.*
 import cl.duoc.reservasem.viewmodel.AdminViewModel
 import cl.duoc.reservasem.viewmodel.AppViewModel
 import cl.duoc.reservasem.viewmodel.CadeteViewModel
+import cl.duoc.reservasem.viewmodel.ChatbotViewModel
 import cl.duoc.reservasem.viewmodel.LoginViewModel
 
 @Composable
@@ -30,6 +31,7 @@ fun AppNavigation(
 
     val cadeteViewModel: CadeteViewModel = viewModel(factory = CadeteViewModel.Factory)
     val adminViewModel: AdminViewModel = viewModel(factory = AdminViewModel.Factory)
+    val chatbotViewModel: ChatbotViewModel = viewModel(factory = ChatbotViewModel.Factory)
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val rutaActual = navBackStackEntry?.destination?.route ?: ""
@@ -355,6 +357,14 @@ fun AppNavigation(
 
                 composable(Rutas.AYUDA) {
                     AyudaScreen(onVolver = { navController.popBackStack() })
+                }
+
+                composable(Rutas.CHATBOT) {
+                    ChatbotScreen(
+                        viewModel = chatbotViewModel,
+                        onNavegar = navegarRapido,
+                        onVolver = { navController.popBackStack() }
+                    )
                 }
             }
         }

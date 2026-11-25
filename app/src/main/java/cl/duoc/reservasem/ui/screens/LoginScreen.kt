@@ -21,11 +21,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cl.duoc.reservasem.model.Horarios
 import cl.duoc.reservasem.ui.components.CampoTextoTactico
 import cl.duoc.reservasem.ui.components.SelectorTactico
+import cl.duoc.reservasem.ui.components.TextoAjustable
 import cl.duoc.reservasem.ui.theme.BadgeAprobadaCamuflaje
 import cl.duoc.reservasem.ui.theme.MilitaryGoldGalon
 import cl.duoc.reservasem.ui.theme.VibrantMilitaryGreen
@@ -87,19 +88,18 @@ fun LoginScreen(
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Column {
-                                    Text(
+                                    TextoAjustable(
                                         text = "ESCUELA MILITAR • DEPORTES",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        minFontSize = 11.sp
                                     )
-                                    Text(
+                                    TextoAjustable(
                                         text = "Centro de Mando de Recintos Deportivos",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MilitaryGoldGalon,
-                                        maxLines = 1
+                                        minFontSize = 8.sp
                                     )
                                 }
                             }
@@ -166,11 +166,11 @@ fun LoginScreen(
                                 selected = uiState.rolSeleccionado == "USUARIO",
                                 onClick = { viewModel.seleccionarRol("USUARIO") },
                                 label = {
-                                    Text(
+                                    TextoAjustable(
                                         text = "Cadete / Institución",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
-                                        maxLines = 1
+                                        minFontSize = 9.sp
                                     )
                                 },
                                 leadingIcon = {
@@ -183,11 +183,11 @@ fun LoginScreen(
                                 selected = uiState.rolSeleccionado == "ADMIN",
                                 onClick = { viewModel.seleccionarRol("ADMIN") },
                                 label = {
-                                    Text(
+                                    TextoAjustable(
                                         text = "Oficial Admin",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
-                                        maxLines = 1
+                                        minFontSize = 9.sp
                                     )
                                 },
                                 leadingIcon = {
@@ -221,9 +221,7 @@ fun LoginScreen(
                                             "Demo Cadete: cadete@escuelamilitar.cl (clave: cadete_1234)"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                                 TextButton(
@@ -232,8 +230,8 @@ fun LoginScreen(
                                             esAdmin = uiState.rolSeleccionado == "ADMIN"
                                         )
                                     },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                    modifier = Modifier.height(28.dp)
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.heightIn(min = 32.dp)
                                 ) {
                                     Text(
                                         text = "CARGAR",
@@ -294,11 +292,11 @@ fun LoginScreen(
                                     }
                                 },
                                 label = {
-                                    Text(
+                                    TextoAjustable(
                                         text = "Escuela Militar",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 1
+                                        minFontSize = 9.sp
                                     )
                                 },
                                 leadingIcon = {
@@ -318,11 +316,11 @@ fun LoginScreen(
                                     }
                                 },
                                 label = {
-                                    Text(
+                                    TextoAjustable(
                                         text = "Colegio / Univ.",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 1
+                                        minFontSize = 9.sp
                                     )
                                 },
                                 leadingIcon = {
@@ -348,11 +346,11 @@ fun LoginScreen(
                                     }
                                 },
                                 label = {
-                                    Text(
+                                    TextoAjustable(
                                         text = "Beneficencia",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 1
+                                        minFontSize = 9.sp
                                     )
                                 },
                                 leadingIcon = {
@@ -372,11 +370,11 @@ fun LoginScreen(
                                     }
                                 },
                                 label = {
-                                    Text(
+                                    TextoAjustable(
                                         text = "Federación / Club",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 1
+                                        minFontSize = 9.sp
                                     )
                                 },
                                 leadingIcon = {
@@ -429,13 +427,14 @@ fun LoginScreen(
                             contentColor = if (!uiState.modoRegistro) MaterialTheme.colorScheme.onPrimary
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         ),
-                        contentPadding = PaddingValues(vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(
+                        TextoAjustable(
                             text = "INICIAR SESIÓN",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.ExtraBold,
+                            minFontSize = 10.sp
                         )
                     }
                     Button(
@@ -451,13 +450,14 @@ fun LoginScreen(
                             contentColor = if (uiState.modoRegistro) MaterialTheme.colorScheme.onPrimary
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         ),
-                        contentPadding = PaddingValues(vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(
+                        TextoAjustable(
                             text = "CREAR CUENTA",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.ExtraBold,
+                            minFontSize = 10.sp
                         )
                     }
                 }
@@ -624,7 +624,7 @@ fun LoginScreen(
                             border = BorderStroke(1.2.dp, MilitaryGoldGalon),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(46.dp)
+                                .heightIn(min = 46.dp)
                         ) {
                             if (uiState.cargando) {
                                 CircularProgressIndicator(
@@ -632,10 +632,11 @@ fun LoginScreen(
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                             } else {
-                                Text(
+                                TextoAjustable(
                                     text = if (uiState.modoRegistro) "REGISTRAR CUENTA EN SECTOR" else "INGRESAR AL SISTEMA",
                                     style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.ExtraBold
+                                    fontWeight = FontWeight.ExtraBold,
+                                    minFontSize = 11.sp
                                 )
                             }
                         }
@@ -651,7 +652,7 @@ fun LoginScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp)
+                        .heightIn(min = 46.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.AccountCircle,
@@ -660,11 +661,12 @@ fun LoginScreen(
                         tint = MilitaryGoldGalon
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
+                    TextoAjustable(
                         text = "CONTINUAR CON GOOGLE",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        minFontSize = 11.sp
                     )
                 }
             }

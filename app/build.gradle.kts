@@ -4,6 +4,11 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// El proyecto vive dentro de OneDrive, que bloquea archivos de la carpeta build/ durante la
+// sincronización (error "Unable to delete directory ..."). Se mueve la salida de compilación
+// a una carpeta local fuera de OneDrive.
+layout.buildDirectory.set(file("${System.getProperty("user.home")}/AndroidBuilds/ReservasEM/app"))
+
 android {
     namespace = "cl.duoc.reservasem"
     compileSdk = 35
@@ -54,6 +59,21 @@ dependencies {
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+
+    // Generación real de códigos QR y Código de Barras (Code-128)
+    implementation("com.google.zxing:core:3.5.3")
+
+    // CameraX + ML Kit Barcode Scanning (Escáner QR de Control de Guardia)
+    val cameraxVersion = "1.4.2"
+    implementation("androidx.camera:camera-core:$cameraxVersion")
+    implementation("androidx.camera:camera-camera2:$cameraxVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    implementation("androidx.camera:camera-view:$cameraxVersion")
+    implementation("androidx.camera:camera-mlkit-vision:$cameraxVersion")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
+    // WorkManager (Recordatorios locales de reservas)
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     // Testing
     testImplementation(libs.junit)
