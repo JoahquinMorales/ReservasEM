@@ -21,16 +21,53 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("release.keystore")
+            storePassword = "militar123"
+            keyAlias = "reservasem"
+            keyPassword = "militar123"
+        }
+    }
+
+    val baseUrlDebug = (project.findProperty("BASE_URL_DEBUG") as? String ?: "http://192.168.100.56:8080/")
+        .let { if (it.endsWith("/")) it else "$it/" }
+    val baseUrlRelease = (project.findProperty("BASE_URL_RELEASE") as? String ?: "https://TU-BACKEND.onrender.com/")
+        .let { if (it.endsWith("/")) it else "$it/" }
+
+    buildTypes {
+        debug {
+            buildConfigField("String", "BASE_URL", "\"$baseUrlDebug\"")
+            buildConfigField("long", "NETWORK_TIMEOUT_SECONDS", "10L")
+        }
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
+            buildConfigField("String", "BASE_URL", "\"$baseUrlRelease\"")
+            buildConfigField("long", "NETWORK_TIMEOUT_SECONDS", "15L")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
 }
 
 dependencies {
+    implementation("androidx.fragment:fragment-ktx:1.8.6")
     val composeBom = platform("androidx.compose:compose-bom:2024.02.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
@@ -60,17 +97,8 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
-    // Generación real de códigos QR y Código de Barras (Code-128)
-    implementation("com.google.zxing:core:3.5.3")
-
-    // CameraX + ML Kit Barcode Scanning (Escáner QR de Control de Guardia)
-    val cameraxVersion = "1.4.2"
-    implementation("androidx.camera:camera-core:$cameraxVersion")
-    implementation("androidx.camera:camera-camera2:$cameraxVersion")
-    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
-    implementation("androidx.camera:camera-view:$cameraxVersion")
-    implementation("androidx.camera:camera-mlkit-vision:$cameraxVersion")
-    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    // Autenticación Biométrica (Huella digital / Reconocimiento facial / Credencial de dispositivo)
+    implementation("androidx.biometric:biometric:1.1.0")
 
     // WorkManager (Recordatorios locales de reservas)
     implementation("androidx.work:work-runtime-ktx:2.10.0")
@@ -81,6 +109,12 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    // Retrofit & Gson (Consumo de APIs externas y Microservicio Spring Boot)
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

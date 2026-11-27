@@ -50,6 +50,10 @@ fun UsuariosScreen(
     var filtroEstado by remember { mutableStateOf("TODOS") }
     var usuarioParaEliminar by remember { mutableStateOf<UsuarioModel?>(null) }
 
+    LaunchedEffect(Unit) {
+        viewModel.refrescarUsuariosDesdeServidor()
+    }
+
     val pendientesCount = usuarios.count { it.estadoCuenta.equals("PENDIENTE", ignoreCase = true) }
 
     val usuariosFiltrados = usuarios.filter { u ->

@@ -19,7 +19,7 @@ data class ReservaModel(
     val estado: String = "PENDIENTE",
     val motivoRechazo: String = "",
     val tieneCredencial: Boolean = false,
-    // Nuevos campos: Fecha real, QR único, aforo, nómina, implementos, asistencia y recurrencia
+    // Campos operativos: Fecha real, Folio único, aforo, nómina, implementos, asistencia y recurrencia
     val fecha: String = "", // Formato ISO yyyy-MM-dd
     val codigoPase: String = "",
     val cantidadAsistentes: Int = 1,
@@ -29,8 +29,11 @@ data class ReservaModel(
     val estadoAsistencia: String = "PENDIENTE", // PENDIENTE, ASISTIO, NO_SHOW
     val horaCheckIn: String = "",
     val esRecurrente: Boolean = false,
-    val serieRecurrenciaId: String = ""
+    val serieRecurrenciaId: String = "",
+    val folio: String = ""
 ) {
+    fun folioUnico(): String = folio.ifBlank { "FOLIO-EM-${id.toString().padStart(4, '0')}" }
+
     fun codigoPaseEfectivo(): String {
         if (codigoPase.isNotBlank()) return codigoPase
         val hash = abs("$id-$canchaId-$correoUsuario-$diaSemana-$bloqueHorario".hashCode())

@@ -1,0 +1,3 @@
+cl\duoc\reservasem\backend\config\SecurityConfig.class
+cl\duoc\reservasem\backend\service\AuthService.class
+cl\duoc\reservasem\backend\dto\RegisterRequestDto.class

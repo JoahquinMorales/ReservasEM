@@ -42,6 +42,7 @@ fun NuevaReservaScreen(
 ) {
     val state by viewModel.nuevaReservaState.collectAsState()
     val sesion by viewModel.sesionActiva.collectAsState()
+    val clima by viewModel.climaActual.collectAsState()
     val canchas by viewModel.canchas.collectAsState()
     val todasLasReservas by viewModel.todasLasReservas.collectAsState()
     val identidadVerificada = sesion.sesionIniciada && sesion.correo.isNotBlank()
@@ -137,6 +138,64 @@ fun NuevaReservaScreen(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+
+            // MONITOREO METEOROLÓGICO OPERACIONAL (API Externa Open-Meteo)
+            OutlinedCard(
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, if (clima.esAptoParaAireLibre) VibrantMilitaryGreen else MaterialTheme.colorScheme.error),
+                colors = CardDefaults.outlinedCardColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = clima.iconoClima,
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "METEOROLOGÍA CAMPUS: ${clima.temperaturaTexto}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MilitaryGoldGalon
+                            )
+                            Text(
+                                text = "• Viento: ${clima.vientoTexto}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = "${clima.estadoDescripcion} — ${clima.condicionOperacional}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (clima.esAptoParaAireLibre) VibrantMilitaryGreen else MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    IconButton(
+                        onClick = { viewModel.consultarClimaActual() },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Actualizar clima",
+                            tint = MilitaryGoldGalon,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }

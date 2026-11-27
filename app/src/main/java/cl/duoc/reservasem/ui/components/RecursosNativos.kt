@@ -35,7 +35,7 @@ fun agendarEnGoogleCalendar(
             appendLine("• Implementos: ${reserva.implementosSolicitados}")
         }
         appendLine("• Motivo / Actividad: ${reserva.motivoActividad}")
-        appendLine("• Folio Pase QR: ${reserva.codigoPaseEfectivo()}")
+        appendLine("• Folio Oficial: ${reserva.codigoPaseEfectivo()}")
         appendLine("• Estado Oficial: ${reserva.estado}")
         if (reserva.motivoRechazo.isNotBlank()) {
             appendLine("• Observación Mando: ${reserva.motivoRechazo}")

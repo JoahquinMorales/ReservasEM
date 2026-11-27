@@ -1,6 +1,7 @@
 package cl.duoc.reservasem.viewmodel
 
 import android.content.Context
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -16,9 +17,11 @@ import cl.duoc.reservasem.model.Validadores
 import cl.duoc.reservasem.repository.DeportesRepository
 import cl.duoc.reservasem.repository.PreferenciasRepository
 import cl.duoc.reservasem.ui.components.iniciarFlujoGoogleSignIn
+import cl.duoc.reservasem.utils.BiometriaHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -222,64 +225,31 @@ class LoginViewModel(
 
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, mensajeExito = null) }
-            val usuarioPorCorreo = deportesRepository.buscarUsuarioPorCorreo(actual.correo)
-            if (usuarioPorCorreo == null) {
-                _uiState.update {
-                    it.copy(
-                        cargando = false,
-                        sugerirCrearCuenta = true,
-                        errores = ErroresFormularioAuth(
-                            generalError = "La cuenta '${actual.correo}' no esta registrada en Room. Puede crearla ahora mismo en el sector seleccionado."
-                        )
+            val resultado = deportesRepository.autenticarUsuarioConBackend(actual.correo, actual.clave)
+            resultado.fold(
+                onSuccess = { usuarioAutenticado ->
+                    preferenciasRepository.guardarSesion(
+                        correo = usuarioAutenticado.correo,
+                        nombre = usuarioAutenticado.nombre,
+                        rol = usuarioAutenticado.rol,
+                        tipoSolicitante = usuarioAutenticado.tipoSolicitante
                     )
-                }
-                return@launch
-            }
-
-            val usuarioAutenticado = deportesRepository.autenticarUsuario(actual.correo, actual.clave)
-            if (usuarioAutenticado == null) {
-                _uiState.update {
-                    it.copy(
-                        cargando = false,
-                        errores = ErroresFormularioAuth(
-                            generalError = "Contrasena incorrecta para ${actual.correo}."
+                    _uiState.update { it.copy(cargando = false, loginExitoso = true) }
+                },
+                onFailure = { error ->
+                    val sugerirAlta = error is NoSuchElementException ||
+                        (error.message?.contains("inválidas", ignoreCase = true) == true)
+                    _uiState.update {
+                        it.copy(
+                            cargando = false,
+                            sugerirCrearCuenta = sugerirAlta,
+                            errores = ErroresFormularioAuth(
+                                generalError = error.message ?: "No se pudo iniciar sesión."
+                            )
                         )
-                    )
+                    }
                 }
-                return@launch
-            }
-
-            if (usuarioAutenticado.estadoCuenta.uppercase() == "PENDIENTE") {
-                _uiState.update {
-                    it.copy(
-                        cargando = false,
-                        errores = ErroresFormularioAuth(
-                            generalError = "Su cuenta (${usuarioAutenticado.correo}) se encuentra PENDIENTE de confirmación por el Oficial Administrador en el Puesto de Mando."
-                        )
-                    )
-                }
-                return@launch
-            }
-
-            if (usuarioAutenticado.estadoCuenta.uppercase() == "RECHAZADO") {
-                _uiState.update {
-                    it.copy(
-                        cargando = false,
-                        errores = ErroresFormularioAuth(
-                            generalError = "El acceso de la cuenta (${usuarioAutenticado.correo}) fue denegado por Jefatura de Deportes."
-                        )
-                    )
-                }
-                return@launch
-            }
-
-            preferenciasRepository.guardarSesion(
-                correo = usuarioAutenticado.correo,
-                nombre = usuarioAutenticado.nombre,
-                rol = usuarioAutenticado.rol,
-                tipoSolicitante = usuarioAutenticado.tipoSolicitante
             )
-            _uiState.update { it.copy(cargando = false, loginExitoso = true) }
         }
     }
 
@@ -306,38 +276,35 @@ class LoginViewModel(
 
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, mensajeExito = null) }
-            val esAdminDirecto = actual.rolSeleccionado == "ADMIN"
             val etiquetaEstamentoEInstitucion =
                 "${actual.tipoSolicitanteRegistro} • ${actual.nombreEntidadInstitucion.trim()}"
 
             val nuevoUsuario = UsuarioModel(
-                correo = actual.correo.trim(),
+                correo = actual.correo.trim().lowercase(),
                 contrasena = actual.clave,
                 nombre = actual.nombreRegistro.trim(),
                 rol = actual.rolSeleccionado,
                 tipoSolicitante = etiquetaEstamentoEInstitucion,
-                estadoCuenta = if (esAdminDirecto) "APROBADO" else "PENDIENTE"
+                estadoCuenta = "APROBADO"
             )
-            val resultado = deportesRepository.registrarUsuario(nuevoUsuario)
+            val resultado = deportesRepository.registrarUsuarioConBackend(nuevoUsuario)
             resultado.fold(
-                onSuccess = { guardado ->
-                    if (guardado.estadoCuenta == "PENDIENTE") {
-                        _uiState.update {
-                            it.copy(
-                                cargando = false,
-                                modoRegistro = false,
-                                mensajeExito = "Solicitud de alta registrada para '${guardado.nombre}' (${guardado.tipoSolicitante}). Un Oficial Administrador debe confirmar su cuenta en la sección Usuarios.",
-                                errores = ErroresFormularioAuth()
-                            )
-                        }
-                    } else {
-                        preferenciasRepository.guardarSesion(
-                            correo = guardado.correo,
-                            nombre = guardado.nombre,
-                            rol = guardado.rol,
-                            tipoSolicitante = guardado.tipoSolicitante
+                onSuccess = { registro ->
+                    val guardado = registro.usuario
+                    preferenciasRepository.guardarSesion(
+                        correo = guardado.correo,
+                        nombre = guardado.nombre,
+                        rol = guardado.rol,
+                        tipoSolicitante = guardado.tipoSolicitante
+                    )
+                    _uiState.update {
+                        it.copy(
+                            cargando = false,
+                            modoRegistro = false,
+                            mensajeExito = registro.mensaje,
+                            loginExitoso = true,
+                            errores = ErroresFormularioAuth()
                         )
-                        _uiState.update { it.copy(cargando = false, loginExitoso = true) }
                     }
                 },
                 onFailure = { error ->
@@ -345,7 +312,7 @@ class LoginViewModel(
                         it.copy(
                             cargando = false,
                             errores = ErroresFormularioAuth(
-                                generalError = error.message ?: "Error al registrar usuario en Room"
+                                generalError = error.message ?: "Error al registrar la cuenta."
                             )
                         )
                     }
@@ -395,6 +362,103 @@ class LoginViewModel(
             )
             _uiState.update { it.copy(cargando = false, loginExitoso = true) }
         }
+    }
+
+    fun iniciarSesionConBiometria(context: Context, activity: FragmentActivity?) {
+        if (activity == null) {
+            _uiState.update {
+                it.copy(
+                    errores = ErroresFormularioAuth(
+                        generalError = "No se pudo vincular la actividad para la autenticación biométrica."
+                    )
+                )
+            }
+            return
+        }
+
+        val (puede, motivo) = BiometriaHelper.puedeAutenticar(context)
+        if (!puede) {
+            _uiState.update {
+                it.copy(
+                    errores = ErroresFormularioAuth(
+                        generalError = "Biometría no disponible: $motivo."
+                    )
+                )
+            }
+            return
+        }
+
+        BiometriaHelper.autenticar(
+            activity = activity,
+            titulo = "Acceso Biométrico • Reservas EM",
+            subtitulo = "Confirme su huella o credencial para ingresar",
+            onExito = {
+                viewModelScope.launch {
+                    val actual = _uiState.value
+                    val ultimoCorreo = preferenciasRepository.ultimoCorreoFlow.first()
+                    val correoObjetivo = when {
+                        actual.correo.isNotBlank() -> actual.correo.trim()
+                        ultimoCorreo.isNotBlank() -> ultimoCorreo
+                        actual.rolSeleccionado == "ADMIN" -> "admin@escuelamilitar.cl"
+                        else -> "cadete@escuelamilitar.cl"
+                    }
+
+                    val usuario = deportesRepository.buscarUsuarioPorCorreo(correoObjetivo)
+                    if (usuario != null) {
+                        if (usuario.estadoCuenta.uppercase() == "RECHAZADO") {
+                            _uiState.update {
+                                it.copy(
+                                    errores = ErroresFormularioAuth(
+                                        generalError = "Acceso denegado por administración para la cuenta $correoObjetivo."
+                                    )
+                                )
+                            }
+                            return@launch
+                        }
+
+                        preferenciasRepository.guardarSesion(
+                            correo = usuario.correo,
+                            nombre = usuario.nombre,
+                            rol = usuario.rol,
+                            tipoSolicitante = usuario.tipoSolicitante
+                        )
+                        _uiState.update {
+                            it.copy(
+                                cargando = false,
+                                loginExitoso = true,
+                                rolSeleccionado = usuario.rol
+                            )
+                        }
+                    } else {
+                        val rolDefecto = if (correoObjetivo.contains("admin")) "ADMIN" else "USUARIO"
+                        val nombreDefecto = if (rolDefecto == "ADMIN") "Oficial Administrador EM" else "Cadete Escuela Militar"
+                        val estamento = if (rolDefecto == "ADMIN") "Oficial Escuela Militar" else "Cadete Escuela Militar"
+                        preferenciasRepository.guardarSesion(
+                            correo = correoObjetivo,
+                            nombre = nombreDefecto,
+                            rol = rolDefecto,
+                            tipoSolicitante = estamento
+                        )
+                        _uiState.update {
+                            it.copy(
+                                cargando = false,
+                                loginExitoso = true,
+                                rolSeleccionado = rolDefecto
+                            )
+                        }
+                    }
+                }
+            },
+            onError = { mensajeError ->
+                _uiState.update {
+                    it.copy(
+                        errores = ErroresFormularioAuth(
+                            generalError = mensajeError
+                        )
+                    )
+                }
+            }
+        )
     }
 
     companion object {

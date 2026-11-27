@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Gavel
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -17,7 +18,9 @@ import cl.duoc.reservasem.model.Validadores
 import cl.duoc.reservasem.ui.components.CampoTextoTactico
 import cl.duoc.reservasem.ui.components.ScaffoldSecundario
 import cl.duoc.reservasem.ui.components.agendarEnGoogleCalendar
+import cl.duoc.reservasem.ui.theme.MilitaryGoldGalon
 import cl.duoc.reservasem.viewmodel.AdminViewModel
+import kotlinx.coroutines.delay
 
 @Composable
 fun SolicitudesScreen(
@@ -26,17 +29,46 @@ fun SolicitudesScreen(
     onVolver: () -> Unit
 ) {
     val reservas by viewModel.reservas.collectAsState()
+    val sincronizando by viewModel.sincronizando.collectAsState()
     var filtro by remember { mutableStateOf("TODAS") }
     var motivoRechazo by remember { mutableStateOf("") }
     var errorMotivoRechazo by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        viewModel.refrescarReservasDesdeServidor()
+        while (true) {
+            delay(20_000L)
+            viewModel.refrescarReservasDesdeServidor(silencioso = true)
+        }
+    }
 
     val filtradas = reservas.filter { filtro == "TODAS" || it.estado == filtro }
 
     ScaffoldSecundario(
         titulo = "Gestión de Solicitudes • EM",
         subtitulo = "${filtradas.size} solicitudes en lista",
-        onVolver = onVolver
+        onVolver = onVolver,
+        accionesExtra = {
+            IconButton(
+                onClick = { viewModel.refrescarReservasDesdeServidor() },
+                enabled = !sincronizando
+            ) {
+                if (sincronizando) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MilitaryGoldGalon
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Actualizar solicitudes desde servidor",
+                        tint = MilitaryGoldGalon
+                    )
+                }
+            }
+        }
     ) { padding ->
         Column(
             modifier = Modifier

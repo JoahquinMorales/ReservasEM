@@ -87,6 +87,27 @@ fun PreferenciasScreen(
                             onCheckedChange = appViewModel::cambiarNotificaciones
                         )
                     }
+
+                    HorizontalDivider(color = MilitaryGoldGalon.copy(alpha = 0.25f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Acceso Biométrico Rápido", fontWeight = FontWeight.Bold)
+                            Text(
+                                "Permitir ingreso con sensor de huella dactilar o rostro",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = sesion.biometriaHabilitada,
+                            onCheckedChange = appViewModel::cambiarBiometria
+                        )
+                    }
                 }
             }
 

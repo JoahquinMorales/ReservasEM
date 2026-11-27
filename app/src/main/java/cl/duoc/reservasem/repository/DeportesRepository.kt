@@ -49,7 +49,13 @@ class DeportesRepository(private val appDao: AppDao) {
         }
     }
 
-    // ================= USUARIOS Y AUTENTICACIÓN =================
+    // ================= USUARIOS Y AUTENTICACIÓN (BACKEND + RESPALDO OFFLINE ROOM) =================
+    data class ResultadoRegistroUsuario(
+        val usuario: UsuarioModel,
+        val guardadoEnServidor: Boolean,
+        val mensaje: String
+    )
+
     suspend fun autenticarUsuario(correo: String, contrasena: String): UsuarioModel? {
         return appDao.validarLogin(correo.trim(), contrasena)
     }
@@ -60,6 +66,201 @@ class DeportesRepository(private val appDao: AppDao) {
 
     suspend fun buscarUsuarioPorId(id: Int): UsuarioModel? {
         return appDao.buscarUsuarioPorId(id)
+    }
+
+    private fun extraerMensajeErrorServidor(rawBody: String?, fallback: String): String {
+        if (rawBody.isNullOrBlank()) return fallback
+        return runCatching {
+            org.json.JSONObject(rawBody).optString("error").ifBlank { fallback }
+        }.getOrDefault(fallback)
+    }
+
+    private suspend fun upsertUsuarioLocalDesdeServidor(
+        dto: cl.duoc.reservasem.network.UsuarioDto,
+        contrasenaLocal: String? = null
+    ): UsuarioModel {
+        val correoLimpio = dto.correo.trim().lowercase()
+        val existente = appDao.buscarUsuarioPorCorreo(correoLimpio)
+        return if (existente != null) {
+            val actualizado = existente.copy(
+                correo = correoLimpio,
+                contrasena = contrasenaLocal ?: existente.contrasena,
+                nombre = dto.nombre.ifBlank { existente.nombre },
+                rol = dto.rol.ifBlank { existente.rol },
+                tipoSolicitante = dto.tipoSolicitante.ifBlank { existente.tipoSolicitante },
+                estadoCuenta = dto.estadoCuenta.ifBlank { existente.estadoCuenta }
+            )
+            appDao.actualizarUsuario(actualizado)
+            actualizado
+        } else {
+            val nuevo = UsuarioModel(
+                correo = correoLimpio,
+                contrasena = contrasenaLocal ?: "backend_sync_user",
+                nombre = dto.nombre.ifBlank { correoLimpio.substringBefore("@") },
+                rol = dto.rol.ifBlank { "USUARIO" },
+                tipoSolicitante = dto.tipoSolicitante.ifBlank { "Cadete Escuela Militar" },
+                estadoCuenta = dto.estadoCuenta.ifBlank { "APROBADO" }
+            )
+            val idNuevo = appDao.insertarUsuario(nuevo).toInt()
+            nuevo.copy(id = idNuevo)
+        }
+    }
+
+    /**
+     * Registra una nueva cuenta en el backend central (POST /api/v1/auth/register) con respaldo en Room.
+     * - Si el servidor responde 409/400, devuelve error claro sin duplicar localmente.
+     * - Si no hay conexión, guarda respaldo local en Room (Offline-First).
+     */
+    suspend fun registrarUsuarioConBackend(usuario: UsuarioModel): Result<ResultadoRegistroUsuario> {
+        val correoLimpio = usuario.correo.trim().lowercase()
+        val solicitud = cl.duoc.reservasem.network.RegisterRequestDto(
+            correo = correoLimpio,
+            contrasena = usuario.contrasena,
+            nombre = usuario.nombre.trim(),
+            rol = usuario.rol.trim().uppercase().ifBlank { "USUARIO" },
+            tipoSolicitante = usuario.tipoSolicitante.trim().ifBlank { "Cadete Escuela Militar" }
+        )
+
+        val intentoServidor = runCatching {
+            cl.duoc.reservasem.network.RetrofitCliente.springBootService.registrar(solicitud)
+        }
+
+        intentoServidor.onSuccess { respuesta ->
+            when {
+                respuesta.isSuccessful && respuesta.body() != null -> {
+                    val body = respuesta.body()!!
+                    val guardadoLocal = upsertUsuarioLocalDesdeServidor(
+                        dto = body.usuario,
+                        contrasenaLocal = usuario.contrasena
+                    )
+                    return Result.success(
+                        ResultadoRegistroUsuario(
+                            usuario = guardadoLocal,
+                            guardadoEnServidor = true,
+                            mensaje = body.mensaje.ifBlank { "Cuenta creada y sincronizada en el servidor central." }
+                        )
+                    )
+                }
+                respuesta.code() == 409 -> {
+                    val msg = extraerMensajeErrorServidor(
+                        respuesta.errorBody()?.string(),
+                        "El correo '$correoLimpio' ya se encuentra registrado en el servidor."
+                    )
+                    return Result.failure(IllegalArgumentException(msg))
+                }
+                respuesta.code() in 400..499 -> {
+                    val msg = extraerMensajeErrorServidor(
+                        respuesta.errorBody()?.string(),
+                        "Datos de registro inválidos (HTTP ${respuesta.code()})."
+                    )
+                    return Result.failure(IllegalArgumentException(msg))
+                }
+                else -> {
+                    // Error 5xx del servidor -> caer a respaldo offline
+                }
+            }
+        }
+
+        // Respaldo Offline-First en Room si el servidor no responde
+        return registrarUsuario(usuario.copy(correo = correoLimpio)).map { local ->
+            ResultadoRegistroUsuario(
+                usuario = local,
+                guardadoEnServidor = false,
+                mensaje = "Sin conexión al servidor. Cuenta creada localmente en modo Offline-First."
+            )
+        }
+    }
+
+    /**
+     * Autentica contra el backend central (POST /api/v1/auth/login) para que cuentas creadas
+     * en otro dispositivo puedan iniciar sesión inmediatamente, con respaldo Offline-First en Room.
+     */
+    suspend fun autenticarUsuarioConBackend(correo: String, contrasena: String): Result<UsuarioModel> {
+        val correoLimpio = correo.trim().lowercase()
+        val intentoServidor = runCatching {
+            cl.duoc.reservasem.network.RetrofitCliente.springBootService.autenticar(
+                cl.duoc.reservasem.network.LoginRequestDto(
+                    correo = correoLimpio,
+                    contrasena = contrasena
+                )
+            )
+        }
+
+        intentoServidor.onSuccess { respuesta ->
+            when {
+                respuesta.isSuccessful && respuesta.body() != null -> {
+                    val usuarioLocal = upsertUsuarioLocalDesdeServidor(
+                        dto = respuesta.body()!!.usuario,
+                        contrasenaLocal = contrasena
+                    )
+                    return Result.success(usuarioLocal)
+                }
+                respuesta.code() == 401 -> {
+                    val msg = extraerMensajeErrorServidor(
+                        respuesta.errorBody()?.string(),
+                        "Credenciales inválidas para $correoLimpio."
+                    )
+                    return Result.failure(IllegalArgumentException(msg))
+                }
+                respuesta.code() == 403 -> {
+                    val msg = extraerMensajeErrorServidor(
+                        respuesta.errorBody()?.string(),
+                        "Acceso denegado para la cuenta $correoLimpio."
+                    )
+                    return Result.failure(SecurityException(msg))
+                }
+                else -> {
+                    // Error 5xx -> intentar respaldo offline local
+                }
+            }
+        }
+
+        // Respaldo Offline-First en Room cuando el servidor está desconectado
+        val usuarioLocalPorCorreo = appDao.buscarUsuarioPorCorreo(correoLimpio)
+            ?: return Result.failure(
+                NoSuchElementException("Sin conexión al servidor y la cuenta '$correoLimpio' no existe en respaldo local.")
+            )
+
+        val autenticadoLocal = appDao.validarLogin(correoLimpio, contrasena)
+            ?: return Result.failure(
+                IllegalArgumentException("Contraseña incorrecta para $correoLimpio (modo Offline).")
+            )
+
+        if (autenticadoLocal.estadoCuenta.equals("PENDIENTE", ignoreCase = true)) {
+            return Result.failure(
+                SecurityException("Su cuenta ($correoLimpio) se encuentra PENDIENTE de confirmación.")
+            )
+        }
+        if (autenticadoLocal.estadoCuenta.equals("RECHAZADO", ignoreCase = true)) {
+            return Result.failure(
+                SecurityException("El acceso de la cuenta ($correoLimpio) fue denegado por Jefatura de Deportes.")
+            )
+        }
+        return Result.success(autenticadoLocal)
+    }
+
+    suspend fun sincronizarUsuariosDesdeServidor(): Result<Int> {
+        return runCatching {
+            val resp = cl.duoc.reservasem.network.RetrofitCliente.springBootService.listarUsuarios()
+            if (resp.isSuccessful && resp.body() != null) {
+                val remotos = resp.body()!!
+                remotos.forEach { upsertUsuarioLocalDesdeServidor(it) }
+                remotos.size
+            } else {
+                0
+            }
+        }
+    }
+
+    suspend fun obtenerTodasLasReservasSnapshot(): List<ReservaModel> {
+        return appDao.obtenerTodasLasReservasDirecto()
+    }
+
+    suspend fun obtenerReservasDirectoPorCorreo(correo: String): List<ReservaModel> {
+        val correoLimpio = correo.trim()
+        val todas = appDao.obtenerTodasLasReservasDirecto()
+        return if (correoLimpio.isBlank()) todas
+        else todas.filter { it.correoUsuario.equals(correoLimpio, ignoreCase = true) }
     }
 
     suspend fun registrarUsuario(usuario: UsuarioModel): Result<UsuarioModel> {
@@ -181,12 +382,20 @@ class DeportesRepository(private val appDao: AppDao) {
                 IllegalStateException("El bloque ${reserva.bloqueHorario} del ${Horarios.formatearFechaCorta(fechaEfectiva)} ya está reservado.")
             )
         }
-        val reservaConFecha = reserva.copy(fecha = fechaEfectiva)
+        val folioGenerado = reserva.folio.ifBlank { generarFolioGlobal() }
+        val reservaConFecha = reserva.copy(
+            fecha = fechaEfectiva,
+            folio = folioGenerado
+        )
         val idGenerado = appDao.insertarReserva(reservaConFecha).toInt()
         val conId = reservaConFecha.copy(id = idGenerado)
         val codigoFinal = conId.codigoPaseEfectivo()
         val finalGuardada = conId.copy(codigoPase = codigoFinal)
         appDao.actualizarReserva(finalGuardada)
+
+        // Sincronización inmediata al servidor (Offline-First: si falla la red, queda guardada en Room)
+        enviarReservaIndividualAlServidor(finalGuardada)
+
         return Result.success(finalGuardada)
     }
 
@@ -235,8 +444,12 @@ class DeportesRepository(private val appDao: AppDao) {
                 IllegalStateException("El bloque ${reserva.bloqueHorario} del ${Horarios.formatearFechaCorta(fechaEfectiva)} ya está ocupado.")
             )
         }
-        val actualizada = reserva.copy(fecha = fechaEfectiva)
+        val actualizada = reserva.copy(
+            fecha = fechaEfectiva,
+            folio = reserva.folioUnico()
+        )
         appDao.actualizarReserva(actualizada)
+        enviarReservaIndividualAlServidor(actualizada)
         return Result.success(actualizada)
     }
 
@@ -385,5 +598,345 @@ class DeportesRepository(private val appDao: AppDao) {
 
     suspend fun actualizarPartido(partido: PartidoTorneoModel) {
         appDao.actualizarPartido(partido)
+    }
+
+    // ================= INTEGRACIÓN API EXTERNA (CLIMA OPEN-METEO) =================
+    suspend fun consultarClimaOperacional(): Result<cl.duoc.reservasem.network.CondicionClimaTactico> {
+        return runCatching {
+            val respuesta = cl.duoc.reservasem.network.RetrofitCliente.climaService.consultarClimaActual()
+            if (respuesta.isSuccessful && respuesta.body() != null) {
+                val actual = respuesta.body()!!.actual
+                val temp = actual?.temperatura ?: 21.0
+                val viento = actual?.velocidadViento ?: 10.0
+                val precipitacion = actual?.precipitacion ?: 0.0
+                val (descClima, emoji) = cl.duoc.reservasem.network.RetrofitCliente.interpretarCodigoClima(actual?.codigoClima)
+
+                val esApto = precipitacion < 1.0 && viento < 35.0
+                val condicionOp = when {
+                    precipitacion > 2.0 -> "ALERTA: LLUVIA ACTIVA (SUSPENDER CANCHAS ABIERTAS)"
+                    viento >= 35.0 -> "PRECAUCIÓN: VIENTO FUERTE EN POLÍGONOS"
+                    temp >= 33.0 -> "ALERTA TÉRMICA: HIDRATACIÓN OBLIGATORIA"
+                    else -> "CONDICIONES OPERACIONALES ÓPTIMAS"
+                }
+
+                cl.duoc.reservasem.network.CondicionClimaTactico(
+                    temperaturaTexto = "${temp.toInt()}°C",
+                    estadoDescripcion = descClima,
+                    condicionOperacional = condicionOp,
+                    vientoTexto = "${viento.toInt()} km/h",
+                    esAptoParaAireLibre = esApto,
+                    iconoClima = emoji
+                )
+            } else {
+                cl.duoc.reservasem.network.CondicionClimaTactico(
+                    temperaturaTexto = "22°C",
+                    estadoDescripcion = "Nubosidad parcial",
+                    condicionOperacional = "CONDICIONES OPERACIONALES ÓPTIMAS (Modo Respaldo)",
+                    vientoTexto = "12 km/h",
+                    esAptoParaAireLibre = true,
+                    iconoClima = "🌤️"
+                )
+            }
+        }.recover {
+            cl.duoc.reservasem.network.CondicionClimaTactico(
+                temperaturaTexto = "21°C",
+                estadoDescripcion = "Información meteorológica local",
+                condicionOperacional = "OPERATIVO SIN NOVEDAD",
+                vientoTexto = "8 km/h",
+                esAptoParaAireLibre = true,
+                iconoClima = "☀️"
+            )
+        }
+    }
+
+    // ================= INTEGRACIÓN MICROSERVICIO SPRING BOOT (BIDIRECCIONAL + OFFLINE-FIRST) =================
+    private fun generarFolioGlobal(): String =
+        "FOLIO-EM-${UUID.randomUUID().toString().take(8).uppercase()}"
+
+    private fun ReservaModel.aDto(): cl.duoc.reservasem.network.ReservaDto {
+        return cl.duoc.reservasem.network.ReservaDto(
+            id = id,
+            canchaId = canchaId,
+            fecha = fecha,
+            bloqueHorario = bloqueHorario,
+            rutSolicitante = "",
+            nombreSolicitante = nombreSolicitante,
+            correoSolicitante = correoUsuario,
+            tipoInstitucion = tipoSolicitante,
+            motivo = motivoActividad,
+            estado = estado,
+            codigoPase = codigoPaseEfectivo(),
+            folio = folioUnico(),
+            nombreCancha = nombreCancha,
+            diaSemana = diaSemana,
+            motivoRechazo = motivoRechazo,
+            cantidadAsistentes = cantidadAsistentes,
+            implementosSolicitados = implementosSolicitados,
+            estadoAsistencia = estadoAsistencia,
+            horaCheckIn = horaCheckIn
+        )
+    }
+
+    private suspend fun asegurarFolioPersistido(reserva: ReservaModel): ReservaModel {
+        if (reserva.folio.isNotBlank()) return reserva
+        val actualizada = reserva.copy(
+            folio = reserva.folioUnico(),
+            codigoPase = reserva.codigoPaseEfectivo()
+        )
+        appDao.actualizarReserva(actualizada)
+        return actualizada
+    }
+
+    private suspend fun upsertReservaDesdeServidor(dto: cl.duoc.reservasem.network.ReservaDto) {
+        val folioRemoto = dto.folio.trim()
+        val existente = when {
+            folioRemoto.isNotBlank() -> appDao.obtenerReservaPorFolio(folioRemoto)
+            else -> null
+        } ?: dto.codigoPase.trim().takeIf { it.isNotBlank() }?.let {
+            appDao.obtenerReservaPorCodigoPase(it)
+        } ?: run {
+            val regexLegacy = Regex("FOLIO-EM-0*(\\d+)", RegexOption.IGNORE_CASE)
+            val idLegacy = regexLegacy.matchEntire(folioRemoto)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            idLegacy?.let { appDao.obtenerReservaPorId(it) }?.takeIf {
+                it.correoUsuario.equals(dto.correoSolicitante, ignoreCase = true) &&
+                    it.canchaId == dto.canchaId &&
+                    it.bloqueHorario == dto.bloqueHorario
+            }
+        }
+
+        val nombreCanchaFinal = dto.nombreCancha.ifBlank {
+            appDao.obtenerCanchaPorId(dto.canchaId)?.nombre ?: existente?.nombreCancha ?: "Recinto #${dto.canchaId}"
+        }
+        val diaSemanaFinal = dto.diaSemana.ifBlank {
+            Horarios.parsearFechaIso(dto.fecha)?.let { Horarios.diaSemanaDeFecha(it) }
+                ?: existente?.diaSemana
+                ?: "Lunes"
+        }
+        val estadoNormalizado = dto.estado.trim().uppercase().ifBlank { "PENDIENTE" }
+
+        if (existente != null) {
+            val fusionada = existente.copy(
+                canchaId = dto.canchaId,
+                nombreCancha = nombreCanchaFinal,
+                correoUsuario = dto.correoSolicitante.ifBlank { existente.correoUsuario },
+                nombreSolicitante = dto.nombreSolicitante.ifBlank { existente.nombreSolicitante },
+                tipoSolicitante = dto.tipoInstitucion.ifBlank { existente.tipoSolicitante },
+                diaSemana = diaSemanaFinal,
+                bloqueHorario = dto.bloqueHorario.ifBlank { existente.bloqueHorario },
+                motivoActividad = dto.motivo.ifBlank { existente.motivoActividad },
+                estado = estadoNormalizado,
+                motivoRechazo = dto.motivoRechazo,
+                fecha = dto.fecha.ifBlank { existente.fecha },
+                codigoPase = dto.codigoPase.ifBlank { existente.codigoPaseEfectivo() },
+                cantidadAsistentes = if (dto.cantidadAsistentes > 0) dto.cantidadAsistentes else existente.cantidadAsistentes,
+                implementosSolicitados = dto.implementosSolicitados.ifBlank { existente.implementosSolicitados },
+                estadoAsistencia = dto.estadoAsistencia.ifBlank { existente.estadoAsistencia },
+                horaCheckIn = dto.horaCheckIn.ifBlank { existente.horaCheckIn },
+                folio = folioRemoto.ifBlank { existente.folioUnico() }
+            )
+            appDao.actualizarReserva(fusionada)
+        } else {
+            val nuevaLocal = ReservaModel(
+                canchaId = dto.canchaId,
+                nombreCancha = nombreCanchaFinal,
+                correoUsuario = dto.correoSolicitante,
+                nombreSolicitante = dto.nombreSolicitante,
+                tipoSolicitante = dto.tipoInstitucion.ifBlank { "Cadete Escuela Militar" },
+                diaSemana = diaSemanaFinal,
+                bloqueHorario = dto.bloqueHorario,
+                motivoActividad = dto.motivo,
+                estado = estadoNormalizado,
+                motivoRechazo = dto.motivoRechazo,
+                fecha = dto.fecha,
+                codigoPase = dto.codigoPase,
+                cantidadAsistentes = dto.cantidadAsistentes.coerceAtLeast(1),
+                implementosSolicitados = dto.implementosSolicitados,
+                estadoAsistencia = dto.estadoAsistencia.ifBlank { "PENDIENTE" },
+                horaCheckIn = dto.horaCheckIn,
+                folio = folioRemoto.ifBlank { generarFolioGlobal() }
+            )
+            val idNuevo = appDao.insertarReserva(nuevaLocal).toInt()
+            val guardada = nuevaLocal.copy(id = idNuevo)
+            if (guardada.codigoPase.isBlank()) {
+                appDao.actualizarReserva(guardada.copy(codigoPase = guardada.codigoPaseEfectivo()))
+            }
+        }
+    }
+
+    /**
+     * Envía una reserva recién creada o reprogramada al servidor (best-effort Offline-First).
+     * Nunca lanza excepciones: si no hay conexión, permanece guardada en Room.
+     */
+    suspend fun enviarReservaIndividualAlServidor(reserva: ReservaModel): Result<cl.duoc.reservasem.network.ReservaDto> {
+        return runCatching {
+            val conFolio = asegurarFolioPersistido(reserva)
+            val respuesta = cl.duoc.reservasem.network.RetrofitCliente.springBootService
+                .crearOActualizarReserva(conFolio.aDto())
+            if (respuesta.isSuccessful && respuesta.body() != null) {
+                val cuerpo = respuesta.body()!!
+                upsertReservaDesdeServidor(cuerpo)
+                cuerpo
+            } else {
+                throw IllegalStateException("Servidor respondió HTTP ${respuesta.code()}")
+            }
+        }
+    }
+
+    /**
+     * Actualiza el estado de una reserva (APROBADA / RECHAZADA / PENDIENTE) localmente en Room
+     * y lo envía al backend mediante PATCH /api/v1/reservas/{folio}/estado.
+     */
+    suspend fun actualizarEstadoReservaEnServidor(
+        reserva: ReservaModel,
+        nuevoEstado: String,
+        observacion: String = ""
+    ): Result<cl.duoc.reservasem.network.SincronizacionResponseDto> {
+        val conFolio = asegurarFolioPersistido(reserva)
+        val estadoNormalizado = nuevoEstado.trim().uppercase()
+        val actualizadaLocal = conFolio.copy(
+            estado = estadoNormalizado,
+            motivoRechazo = if (estadoNormalizado == "RECHAZADA") observacion.trim() else ""
+        )
+        appDao.actualizarReserva(actualizadaLocal)
+
+        return runCatching {
+            val api = cl.duoc.reservasem.network.RetrofitCliente.springBootService
+            val respuesta = api.actualizarEstadoReserva(
+                folio = actualizadaLocal.folioUnico(),
+                solicitud = cl.duoc.reservasem.network.ActualizarEstadoReservaDto(
+                    estado = estadoNormalizado,
+                    observacion = observacion.trim()
+                )
+            )
+            when {
+                respuesta.isSuccessful && respuesta.body() != null -> {
+                    upsertReservaDesdeServidor(respuesta.body()!!)
+                    cl.duoc.reservasem.network.SincronizacionResponseDto(
+                        mensaje = "Estado $estadoNormalizado sincronizado en servidor central (${actualizadaLocal.folioUnico()}).",
+                        reservasProcesadas = 1
+                    )
+                }
+                respuesta.code() == 404 -> {
+                    // Si el folio aún no existía en el servidor (creado offline), lo creamos con su estado final
+                    val upsertResp = api.crearOActualizarReserva(actualizadaLocal.aDto())
+                    if (upsertResp.isSuccessful && upsertResp.body() != null) {
+                        upsertReservaDesdeServidor(upsertResp.body()!!)
+                        cl.duoc.reservasem.network.SincronizacionResponseDto(
+                            mensaje = "Reserva ${actualizadaLocal.folioUnico()} registrada y marcada como $estadoNormalizado en el servidor.",
+                            reservasProcesadas = 1
+                        )
+                    } else {
+                        cl.duoc.reservasem.network.SincronizacionResponseDto(
+                            mensaje = "Modo Offline: Servidor respondió HTTP ${upsertResp.code()}. Cambio guardado en Room.",
+                            reservasProcesadas = 1
+                        )
+                    }
+                }
+                else -> {
+                    cl.duoc.reservasem.network.SincronizacionResponseDto(
+                        mensaje = "Modo Offline: Servidor respondió HTTP ${respuesta.code()}. Cambio guardado localmente en Room.",
+                        reservasProcesadas = 1
+                    )
+                }
+            }
+        }.recover { excepcion ->
+            cl.duoc.reservasem.network.SincronizacionResponseDto(
+                mensaje = "Modo Offline: Cambio guardado en Room (${excepcion.localizedMessage ?: "sin conexión"}). Se sincronizará al reconectar.",
+                reservasProcesadas = 1
+            )
+        }
+    }
+
+    /**
+     * Descarga reservas actualizadas desde GET /api/v1/reservas y actualiza Room (Offline-First).
+     */
+    suspend fun descargarYActualizarReservasDesdeServidor(
+        correo: String? = null
+    ): Result<cl.duoc.reservasem.network.SincronizacionResponseDto> {
+        return runCatching {
+            val correoLimpio = correo?.trim()?.ifBlank { null }
+            val respuesta = cl.duoc.reservasem.network.RetrofitCliente.springBootService
+                .listarReservas(correo = correoLimpio)
+            if (respuesta.isSuccessful && respuesta.body() != null) {
+                val remotas = respuesta.body()!!
+                remotas.forEach { upsertReservaDesdeServidor(it) }
+                cl.duoc.reservasem.network.SincronizacionResponseDto(
+                    mensaje = "Conectado al servidor central: ${remotas.size} reserva(s) actualizadas.",
+                    reservasProcesadas = remotas.size
+                )
+            } else {
+                val totalLocales = appDao.contarReservas()
+                cl.duoc.reservasem.network.SincronizacionResponseDto(
+                    mensaje = "Modo Offline: Servidor respondió HTTP ${respuesta.code()}. Mostrando $totalLocales reservas locales.",
+                    reservasProcesadas = totalLocales
+                )
+            }
+        }.recover { excepcion ->
+            val totalLocales = runCatching { appDao.contarReservas() }.getOrDefault(0)
+            cl.duoc.reservasem.network.SincronizacionResponseDto(
+                mensaje = "Modo Offline (${excepcion.localizedMessage ?: "servidor inaccesible"}). Mostrando $totalLocales reservas locales en Room.",
+                reservasProcesadas = totalLocales
+            )
+        }
+    }
+
+    /**
+     * Sincronización bidireccional completa:
+     * 1) Envía reservas locales al servidor (POST /api/v1/reservas/sincronizar con upsert por folio).
+     * 2) Descarga el estado actualizado desde el servidor (GET /api/v1/reservas) y actualiza Room.
+     */
+    suspend fun sincronizarConSpringBoot(
+        correo: String? = null
+    ): Result<cl.duoc.reservasem.network.SincronizacionResponseDto> {
+        return runCatching {
+            val correoLimpio = correo?.trim()?.ifBlank { null }
+            val localesRaw = appDao.obtenerTodasLasReservasDirecto().let { todas ->
+                if (correoLimpio != null) {
+                    todas.filter { it.correoUsuario.equals(correoLimpio, ignoreCase = true) }
+                } else {
+                    todas
+                }
+            }
+            val localesConFolio = localesRaw.map { asegurarFolioPersistido(it) }
+            val dtos = localesConFolio.map { it.aDto() }
+
+            val api = cl.duoc.reservasem.network.RetrofitCliente.springBootService
+            val pushResp = api.sincronizarReservas(dtos)
+            if (!pushResp.isSuccessful) {
+                return@runCatching cl.duoc.reservasem.network.SincronizacionResponseDto(
+                    mensaje = "Modo Offline: Servidor respondió HTTP ${pushResp.code()}. Datos resguardados en Room.",
+                    reservasProcesadas = dtos.size
+                )
+            }
+
+            val pullResp = api.listarReservas(correo = correoLimpio)
+            if (pullResp.isSuccessful && pullResp.body() != null) {
+                val remotas = pullResp.body()!!
+                remotas.forEach { upsertReservaDesdeServidor(it) }
+                cl.duoc.reservasem.network.SincronizacionResponseDto(
+                    servidor = pushResp.body()?.servidor ?: "ReservasEM Spring Boot Backend",
+                    mensaje = "Sincronización bidireccional exitosa (${dtos.size} enviadas • ${remotas.size} actualizadas).",
+                    reservasProcesadas = remotas.size
+                )
+            } else {
+                pushResp.body() ?: cl.duoc.reservasem.network.SincronizacionResponseDto(
+                    mensaje = "Reservas enviadas al servidor (${dtos.size}).",
+                    reservasProcesadas = dtos.size
+                )
+            }
+        }.recover { excepcion ->
+            val totalLocales = runCatching { appDao.contarReservas() }.getOrDefault(0)
+            cl.duoc.reservasem.network.SincronizacionResponseDto(
+                mensaje = "Servidor desconectado (${excepcion.localizedMessage ?: "timeout/offline"}). Modo Offline-First activo: $totalLocales reservas en Room.",
+                reservasProcesadas = totalLocales
+            )
+        }
+    }
+
+    suspend fun verificarSaludSpringBoot(): Boolean {
+        return runCatching {
+            val resp = cl.duoc.reservasem.network.RetrofitCliente.springBootService.verificarSalud()
+            resp.isSuccessful
+        }.getOrDefault(false)
     }
 }

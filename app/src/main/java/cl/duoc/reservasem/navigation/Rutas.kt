@@ -16,7 +16,6 @@ object Rutas {
 
     // Flujo Admin y Catálogo
     const val SOLICITUDES_ADMIN = "solicitudes_admin"
-    const val ESCANER_QR = "escaner_qr_admin"
     const val CALENDARIO = "calendario"
     const val INSTALACIONES_USUARIO = "instalaciones_usuario"
     const val INSTALACIONES_ADMIN = "instalaciones_admin"

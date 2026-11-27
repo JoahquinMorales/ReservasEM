@@ -51,7 +51,7 @@ private fun obtenerItemsBarraInferior(esAdmin: Boolean): List<ItemNavegacionInfe
         listOf(
             ItemNavegacionInferior(Rutas.HOME_ADMIN, "Mando", Icons.Default.Shield),
             ItemNavegacionInferior(Rutas.SOLICITUDES_ADMIN, "Solicitudes", Icons.Default.Assignment),
-            ItemNavegacionInferior(Rutas.ESCANER_QR, "Guardia QR", Icons.Default.QrCodeScanner),
+            ItemNavegacionInferior(Rutas.USUARIOS_ADMIN, "Usuarios", Icons.Default.HowToReg),
             ItemNavegacionInferior(Rutas.INSTALACIONES_ADMIN, "Recintos", Icons.Default.Build),
             ItemNavegacionInferior(Rutas.REPORTES, "Reportes", Icons.Default.BarChart)
         )
@@ -59,7 +59,7 @@ private fun obtenerItemsBarraInferior(esAdmin: Boolean): List<ItemNavegacionInfe
         listOf(
             ItemNavegacionInferior(Rutas.HOME_CADETE, "Inicio", Icons.Default.Home),
             ItemNavegacionInferior(Rutas.CALENDARIO, "Horarios", Icons.Default.CalendarMonth),
-            ItemNavegacionInferior(Rutas.MIS_RESERVAS, "Reservas", Icons.Default.QrCode2),
+            ItemNavegacionInferior(Rutas.MIS_RESERVAS, "Reservas", Icons.Default.EventAvailable),
             ItemNavegacionInferior(Rutas.EVENTOS, "Torneos", Icons.Default.EmojiEvents),
             ItemNavegacionInferior(Rutas.PERFIL, "Perfil", Icons.Default.Person)
         )
@@ -70,7 +70,6 @@ private fun obtenerItemsMenuLateral(esAdmin: Boolean): List<ItemNavegacionInferi
     return if (esAdmin) {
         listOf(
             ItemNavegacionInferior(Rutas.HOME_ADMIN, "Puesto de Mando Principal", Icons.Default.Shield),
-            ItemNavegacionInferior(Rutas.ESCANER_QR, "Escáner QR • Control Guardia", Icons.Default.QrCodeScanner),
             ItemNavegacionInferior(Rutas.CHATBOT, "Asistente IA • Mando Admin", Icons.Default.SmartToy),
             ItemNavegacionInferior(Rutas.SOLICITUDES_ADMIN, "Gestión de Solicitudes", Icons.Default.Assignment),
             ItemNavegacionInferior(Rutas.USUARIOS_ADMIN, "Confirmar Nuevos Usuarios", Icons.Default.HowToReg),
@@ -85,7 +84,7 @@ private fun obtenerItemsMenuLateral(esAdmin: Boolean): List<ItemNavegacionInferi
         listOf(
             ItemNavegacionInferior(Rutas.HOME_CADETE, "Inicio y Recintos", Icons.Default.Home),
             ItemNavegacionInferior(Rutas.NUEVA_RESERVA, "Nueva Reserva", Icons.Default.AddCircleOutline),
-            ItemNavegacionInferior(Rutas.MIS_RESERVAS, "Mis Reservas y Pase QR", Icons.Default.QrCode2),
+            ItemNavegacionInferior(Rutas.MIS_RESERVAS, "Mis Reservas", Icons.Default.EventAvailable),
             ItemNavegacionInferior(Rutas.CALENDARIO, "Horarios y Lista de Espera", Icons.Default.CalendarMonth),
             ItemNavegacionInferior(Rutas.EVENTOS, "Torneos y Equipos", Icons.Default.EmojiEvents),
             ItemNavegacionInferior(Rutas.CHATBOT, "Asistente de Reservas", Icons.Default.SmartToy),

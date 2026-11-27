@@ -31,6 +31,7 @@ import cl.duoc.reservasem.ui.theme.BadgeAprobadaCamuflaje
 import cl.duoc.reservasem.ui.theme.MilitaryGoldGalon
 import cl.duoc.reservasem.ui.theme.VibrantMilitaryGreen
 import cl.duoc.reservasem.ui.theme.tacticalCommandBackgroundBrush
+import cl.duoc.reservasem.utils.BiometriaHelper
 import cl.duoc.reservasem.viewmodel.LoginViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -640,6 +641,38 @@ fun LoginScreen(
                                 )
                             }
                         }
+                    }
+                }
+
+                if (!uiState.modoRegistro) {
+                    OutlinedButton(
+                        onClick = {
+                            val activity = BiometriaHelper.run { context.findFragmentActivity() }
+                            viewModel.iniciarSesionConBiometria(context, activity)
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.2.dp, MilitaryGoldGalon),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 46.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Fingerprint,
+                            contentDescription = "Biometría",
+                            modifier = Modifier.size(20.dp),
+                            tint = MilitaryGoldGalon
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        TextoAjustable(
+                            text = "INGRESAR CON HUELLA / BIOMETRÍA",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            minFontSize = 11.sp
+                        )
                     }
                 }
 

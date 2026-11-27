@@ -23,7 +23,9 @@ import cl.duoc.reservasem.model.ReprogramarReservaUiState
 import cl.duoc.reservasem.model.ReservaModel
 import cl.duoc.reservasem.model.SesionActivaUiState
 import cl.duoc.reservasem.model.Validadores
+import cl.duoc.reservasem.notifications.DetectorCambiosReservas
 import cl.duoc.reservasem.notifications.NotificadorReservas
+import cl.duoc.reservasem.notifications.ReservasNotificationManager
 import cl.duoc.reservasem.repository.DeportesRepository
 import cl.duoc.reservasem.repository.PreferenciasRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -102,7 +104,109 @@ class CadeteViewModel(
         lista.count { !it.leida }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    private val _climaActual = MutableStateFlow(cl.duoc.reservasem.network.CondicionClimaTactico())
+    val climaActual: StateFlow<cl.duoc.reservasem.network.CondicionClimaTactico> = _climaActual.asStateFlow()
+
+    private val _sincronizandoReservas = MutableStateFlow(false)
+    val sincronizandoReservas: StateFlow<Boolean> = _sincronizandoReservas.asStateFlow()
+
+    private val _mensajeSyncServidor = MutableStateFlow<String?>(null)
+    val mensajeSyncServidor: StateFlow<String?> = _mensajeSyncServidor.asStateFlow()
+
+    private val _servidorEnLinea = MutableStateFlow<Boolean?>(null)
+    val servidorEnLinea: StateFlow<Boolean?> = _servidorEnLinea.asStateFlow()
+
+    fun refrescarMisReservasDesdeServidor(
+        correo: String? = null,
+        silencioso: Boolean = false
+    ) {
+        val correoFiltro = (correo ?: sesionActiva.value.correo).trim().ifBlank { null }
+        viewModelScope.launch {
+            if (!silencioso) {
+                _sincronizandoReservas.value = true
+            }
+
+            // 1. Captura estados previos persistidos + reservas locales actuales antes de descargar cambios
+            val estadosPrevios = if (correoFiltro != null) {
+                val guardados = preferenciasRepository.obtenerEstadosConocidosCadete(correoFiltro).toMutableMap()
+                val localesPrevias = deportesRepository.obtenerReservasDirectoPorCorreo(correoFiltro)
+                localesPrevias.forEach { r ->
+                    val folio = r.folioUnico().trim().uppercase()
+                    if (folio.isNotBlank() && folio !in guardados) {
+                        guardados[folio] = r.estado.trim().uppercase()
+                    }
+                }
+                guardados
+            } else {
+                emptyMap()
+            }
+
+            val resultado = deportesRepository.sincronizarConSpringBoot(correo = correoFiltro)
+            if (!silencioso) {
+                _sincronizandoReservas.value = false
+            }
+
+            resultado.fold(
+                onSuccess = { resp ->
+                    val conectado = !resp.mensaje.contains("Modo Offline", ignoreCase = true) &&
+                        !resp.mensaje.contains("desconectado", ignoreCase = true)
+                    _servidorEnLinea.value = conectado
+                    _mensajeSyncServidor.value = resp.mensaje
+
+                    // 2. Detecta transiciones PENDIENTE -> APROBADA / RECHAZADA sin duplicar avisos
+                    if (correoFiltro != null) {
+                        val actuales = deportesRepository.obtenerReservasDirectoPorCorreo(correoFiltro)
+                        val deteccion = DetectorCambiosReservas.detectarTransicionesCadete(
+                            estadosPrevios = estadosPrevios,
+                            reservasActuales = actuales
+                        )
+                        preferenciasRepository.guardarEstadosConocidosCadete(
+                            correo = correoFiltro,
+                            estados = deteccion.estadosActualizados
+                        )
+
+                        deteccion.transicionesNotificables.forEach { transicion ->
+                            val r = transicion.reserva
+                            if (sesionActiva.value.notificacionesActivas) {
+                                ReservasNotificationManager.notificarCambioEstadoCadete(appContext, transicion)
+                                if (transicion.estadoNuevo == "APROBADA") {
+                                    NotificadorReservas.programarRecordatorioReserva(appContext, r)
+                                } else if (transicion.estadoNuevo == "RECHAZADA") {
+                                    NotificadorReservas.cancelarRecordatorioReserva(appContext, r.id)
+                                }
+                            }
+                            val titulo = if (transicion.estadoNuevo == "APROBADA") {
+                                "Reserva Aprobada • ${r.nombreCancha}"
+                            } else {
+                                "Reserva Rechazada • ${r.nombreCancha}"
+                            }
+                            val detalle = if (transicion.estadoNuevo == "APROBADA") {
+                                "Folio ${r.folioUnico()} (${r.fechaVisible()} • ${r.bloqueHorario}) fue autorizada por Jefatura de Deportes."
+                            } else {
+                                "Folio ${r.folioUnico()} (${r.fechaVisible()} • ${r.bloqueHorario}) fue rechazada.${if (r.motivoRechazo.isNotBlank()) " Motivo: ${r.motivoRechazo}" else ""}"
+                            }
+                            deportesRepository.registrarNotificacion(
+                                NotificacionModel(
+                                    correoDestino = correoFiltro,
+                                    titulo = titulo,
+                                    mensaje = detalle,
+                                    tipo = "RESERVA",
+                                    reservaId = r.id
+                                )
+                            )
+                        }
+                    }
+                },
+                onFailure = {
+                    _servidorEnLinea.value = false
+                    _mensajeSyncServidor.value = "Sin conexión al servidor. Mostrando datos locales."
+                }
+            )
+        }
+    }
+
     init {
+        consultarClimaActual()
         viewModelScope.launch {
             preferenciasRepository.sesionFlow.collect { sesion ->
                 if (sesion.sesionIniciada && sesion.correo.isNotBlank()) {
@@ -192,6 +296,13 @@ class CadeteViewModel(
     private fun tieneSesionAutenticada(): Boolean {
         val sesion = sesionActiva.value
         return sesion.sesionIniciada && sesion.correo.isNotBlank()
+    }
+
+    fun consultarClimaActual() {
+        viewModelScope.launch {
+            deportesRepository.consultarClimaOperacional()
+                .onSuccess { _climaActual.value = it }
+        }
     }
 
     fun onFechaChange(fechaIso: String) {
@@ -353,15 +464,23 @@ class CadeteViewModel(
             resultado.fold(
                 onSuccess = { creadas ->
                     val primera = creadas.first()
+                    // Registra el estado inicial PENDIENTE en DataStore para detectar futuras aprobaciones/rechazos
+                    creadas.forEach { creada ->
+                        preferenciasRepository.registrarEstadoInicialReservaCadete(
+                            correo = correoFinal,
+                            folio = creada.folioUnico(),
+                            estado = creada.estado
+                        )
+                    }
                     if (sesion.notificacionesActivas) {
                         creadas.forEach { NotificadorReservas.programarRecordatorioReserva(appContext, it) }
                         NotificadorReservas.mostrarNotificacion(
                             context = appContext,
                             titulo = "Solicitud enviada • ${primera.nombreCancha}",
                             mensaje = if (creadas.size > 1) {
-                                "Se registraron ${creadas.size} reservas semanales (${primera.bloqueHorario}). Tu Pase QR ya está listo."
+                                "Se registraron ${creadas.size} reservas semanales (${primera.bloqueHorario}). Tu comprobante ya está disponible."
                             } else {
-                                "Reserva para el ${primera.fechaVisible()} (${primera.bloqueHorario}) registrada con Pase QR ${primera.codigoPase}."
+                                "Reserva para el ${primera.fechaVisible()} (${primera.bloqueHorario}) registrada con folio ${primera.codigoPase}."
                             },
                             notifId = 1000 + primera.id
                         )

@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: reservasem-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-reservasem}
+      POSTGRES_USER: ${POSTGRES_USER:-reservasem}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-reservasem123}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - reservasem_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-reservasem} -d ${POSTGRES_DB:-reservasem}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: reservasem-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: ${PORT:-8080}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-reservasem}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-reservasem}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-reservasem123}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: ${SPRING_JPA_HIBERNATE_DDL_AUTO:-update}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+    ports:
+      - "${PORT:-8080}:${PORT:-8080}"
+
+volumes:
+  reservasem_pgdata:

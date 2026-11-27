@@ -364,7 +364,7 @@ object DatosDemostracion {
                 id = 1,
                 correoDestino = "cadete@escuelamilitar.cl",
                 titulo = "Reserva Aprobada • Estadio Militar",
-                mensaje = "Tu reserva en Cancha de Fútbol Principal fue autorizada. Ya puedes mostrar tu Pase QR en guardia.",
+                mensaje = "Tu reserva en Cancha de Fútbol Principal fue autorizada. Ya puedes presentar tu comprobante en guardia.",
                 tipo = "RESERVA",
                 leida = false,
                 fechaHora = Horarios.ahoraFormateado(),

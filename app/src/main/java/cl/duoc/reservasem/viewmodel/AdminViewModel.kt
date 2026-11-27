@@ -24,26 +24,25 @@ import cl.duoc.reservasem.model.ReservaModel
 import cl.duoc.reservasem.model.ResumenOperativoModel
 import cl.duoc.reservasem.model.UsuarioModel
 import cl.duoc.reservasem.model.Validadores
+import cl.duoc.reservasem.notifications.DetectorCambiosReservas
 import cl.duoc.reservasem.notifications.NotificadorReservas
+import cl.duoc.reservasem.notifications.ReservasNotificationManager
 import cl.duoc.reservasem.repository.DeportesRepository
+import cl.duoc.reservasem.repository.PreferenciasRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class ResultadoEscaneoQr(
-    val codigoLeido: String,
-    val reserva: ReservaModel?,
-    val mensajeEstado: String
-)
-
 class AdminViewModel(
     private val appContext: Context,
-    private val deportesRepository: DeportesRepository
+    private val deportesRepository: DeportesRepository,
+    private val preferenciasRepository: PreferenciasRepository
 ) : ViewModel() {
 
     val canchas: StateFlow<List<CanchaModel>> = deportesRepository.todasLasCanchas
@@ -70,8 +69,111 @@ class AdminViewModel(
     private val _editarCanchaState = MutableStateFlow(EditarCanchaUiState())
     val editarCanchaState: StateFlow<EditarCanchaUiState> = _editarCanchaState.asStateFlow()
 
-    private val _resultadoEscaneoQr = MutableStateFlow<ResultadoEscaneoQr?>(null)
-    val resultadoEscaneoQr: StateFlow<ResultadoEscaneoQr?> = _resultadoEscaneoQr.asStateFlow()
+    private val _estadoSincronizacion = MutableStateFlow<cl.duoc.reservasem.network.SincronizacionResponseDto?>(null)
+    val estadoSincronizacion: StateFlow<cl.duoc.reservasem.network.SincronizacionResponseDto?> = _estadoSincronizacion.asStateFlow()
+
+    private val _servidorEnLinea = MutableStateFlow<Boolean?>(null)
+    val servidorEnLinea: StateFlow<Boolean?> = _servidorEnLinea.asStateFlow()
+
+    private val _sincronizando = MutableStateFlow(false)
+    val sincronizando: StateFlow<Boolean> = _sincronizando.asStateFlow()
+
+    fun refrescarReservasDesdeServidor(silencioso: Boolean = false) {
+        viewModelScope.launch {
+            if (!silencioso) {
+                _sincronizando.value = true
+            }
+            val (foliosPrevios, inicializada) = prepararBaselineFoliosAdmin()
+            val resultado = deportesRepository.descargarYActualizarReservasDesdeServidor()
+            deportesRepository.sincronizarUsuariosDesdeServidor()
+            if (!silencioso) {
+                _sincronizando.value = false
+            }
+            procesarResultadoSyncAdmin(resultado, foliosPrevios, inicializada)
+        }
+    }
+
+    fun refrescarUsuariosDesdeServidor() {
+        viewModelScope.launch {
+            deportesRepository.sincronizarUsuariosDesdeServidor()
+        }
+    }
+
+    fun sincronizarConSpringBoot() {
+        viewModelScope.launch {
+            _sincronizando.value = true
+            val (foliosPrevios, inicializada) = prepararBaselineFoliosAdmin()
+            val resultado = deportesRepository.sincronizarConSpringBoot()
+            deportesRepository.sincronizarUsuariosDesdeServidor()
+            _sincronizando.value = false
+            procesarResultadoSyncAdmin(resultado, foliosPrevios, inicializada)
+        }
+    }
+
+    private suspend fun prepararBaselineFoliosAdmin(): Pair<Set<String>, Boolean> {
+        val (guardados, inicializada) = preferenciasRepository.obtenerFoliosVistosAdmin()
+        if (inicializada) {
+            return guardados to true
+        }
+        val localesPrevios = deportesRepository.obtenerTodasLasReservasSnapshot()
+            .map { it.folioUnico().trim().uppercase() }
+            .filter { it.isNotBlank() }
+            .toSet()
+        return (guardados + localesPrevios) to false
+    }
+
+    private suspend fun procesarResultadoSyncAdmin(
+        resultado: Result<cl.duoc.reservasem.network.SincronizacionResponseDto>,
+        foliosPrevios: Set<String>,
+        inicializada: Boolean
+    ) {
+        resultado.fold(
+            onSuccess = { resp ->
+                val conectado = !resp.mensaje.contains("Modo Offline", ignoreCase = true) &&
+                    !resp.mensaje.contains("desconectado", ignoreCase = true)
+                _servidorEnLinea.value = conectado
+                _estadoSincronizacion.value = resp
+
+                if (conectado) {
+                    val actuales = deportesRepository.obtenerTodasLasReservasSnapshot()
+                    val deteccion = DetectorCambiosReservas.detectarNuevasReservasAdmin(
+                        foliosVistosPrevios = foliosPrevios,
+                        syncAdminInicializada = inicializada,
+                        reservasActuales = actuales
+                    )
+                    preferenciasRepository.guardarFoliosVistosAdmin(deteccion.foliosActualizados)
+
+                    if (deteccion.nuevasReservasNotificables.isNotEmpty()) {
+                        val notifHabilitadas = preferenciasRepository.sesionFlow.first().notificacionesActivas
+                        if (notifHabilitadas) {
+                            ReservasNotificationManager.notificarNuevasReservasAdmin(
+                                context = appContext,
+                                nuevasReservas = deteccion.nuevasReservasNotificables
+                            )
+                        }
+                        deteccion.nuevasReservasNotificables.forEach { nueva ->
+                            deportesRepository.registrarNotificacion(
+                                NotificacionModel(
+                                    correoDestino = "admin@escuelamilitar.cl",
+                                    titulo = "Nueva Solicitud • ${nueva.nombreCancha}",
+                                    mensaje = "${nueva.nombreSolicitante} solicitó ${nueva.fechaVisible()} (${nueva.bloqueHorario}) • Folio ${nueva.folioUnico()}.",
+                                    tipo = "RESERVA",
+                                    reservaId = nueva.id
+                                )
+                            )
+                        }
+                    }
+                }
+            },
+            onFailure = {
+                _servidorEnLinea.value = false
+                _estadoSincronizacion.value = cl.duoc.reservasem.network.SincronizacionResponseDto(
+                    mensaje = "Modo Offline: Mostrando reservas locales de Room.",
+                    reservasProcesadas = reservas.value.size
+                )
+            }
+        )
+    }
 
     val resumenOperativo: StateFlow<ResumenOperativoModel> = combine(
         canchas,
@@ -140,10 +242,18 @@ class AdminViewModel(
     fun aprobarReserva(reserva: ReservaModel) {
         viewModelScope.launch {
             val aprobada = reserva.copy(estado = "APROBADA", motivoRechazo = "")
-            deportesRepository.actualizarReserva(aprobada)
+            val resultadoSync = deportesRepository.actualizarEstadoReservaEnServidor(
+                reserva = reserva,
+                nuevoEstado = "APROBADA",
+                observacion = ""
+            )
+            resultadoSync.onSuccess { resp ->
+                _servidorEnLinea.value = !resp.mensaje.contains("Modo Offline", ignoreCase = true)
+                _estadoSincronizacion.value = resp
+            }
             NotificadorReservas.programarRecordatorioReserva(appContext, aprobada)
             val titulo = "Reserva Aprobada • ${reserva.nombreCancha}"
-            val mensaje = "Tu solicitud del ${reserva.fechaVisible()} (${reserva.bloqueHorario}) fue autorizada. Presenta tu Pase QR en guardia."
+            val mensaje = "Tu solicitud del ${reserva.fechaVisible()} (${reserva.bloqueHorario}) fue autorizada. Presenta tu comprobante en guardia."
             deportesRepository.registrarNotificacion(
                 NotificacionModel(
                     correoDestino = reserva.correoUsuario,
@@ -160,11 +270,15 @@ class AdminViewModel(
     fun rechazarReserva(reserva: ReservaModel, motivo: String) {
         viewModelScope.launch {
             val motivoFinal = motivo.trim().ifBlank { "No autorizada por jefatura de deportes" }
-            val rechazada = reserva.copy(
-                estado = "RECHAZADA",
-                motivoRechazo = motivoFinal
+            val resultadoSync = deportesRepository.actualizarEstadoReservaEnServidor(
+                reserva = reserva,
+                nuevoEstado = "RECHAZADA",
+                observacion = motivoFinal
             )
-            deportesRepository.actualizarReserva(rechazada)
+            resultadoSync.onSuccess { resp ->
+                _servidorEnLinea.value = !resp.mensaje.contains("Modo Offline", ignoreCase = true)
+                _estadoSincronizacion.value = resp
+            }
             NotificadorReservas.cancelarRecordatorioReserva(appContext, reserva.id)
 
             val titulo = "Reserva Rechazada • ${reserva.nombreCancha}"
@@ -198,64 +312,22 @@ class AdminViewModel(
         }
     }
 
-    // ================= ESCÁNER QR / GUARDIA / CHECK-IN / IMPLEMENTOS =================
-    fun validarCodigoQr(codigo: String) {
-        val limpio = codigo.trim()
-        if (limpio.isBlank()) return
-        viewModelScope.launch {
-            val encontrada = deportesRepository.buscarReservaPorCodigoPase(limpio)
-            _resultadoEscaneoQr.value = if (encontrada != null) {
-                val msg = when {
-                    encontrada.estado == "RECHAZADA" -> "ACCESO DENEGADO: Esta reserva fue rechazada."
-                    encontrada.estadoAsistencia == "ASISTIO" -> "CHECK-IN YA REGISTRADO a las ${encontrada.horaCheckIn} hrs."
-                    encontrada.estado == "APROBADA" -> "ACCESO HABILITADO • Pase válido para ${encontrada.cantidadAsistentes} personas."
-                    else -> "PASE PROVISORIO (PENDIENTE V°B°) • Requiere aprobación de mando."
-                }
-                ResultadoEscaneoQr(limpio, encontrada, msg)
-            } else {
-                ResultadoEscaneoQr(
-                    codigoLeido = limpio,
-                    reserva = null,
-                    mensajeEstado = "Código no encontrado en la base de datos de reservas."
-                )
-            }
-        }
-    }
-
-    fun limpiarEscaneoQr() {
-        _resultadoEscaneoQr.value = null
-    }
-
+    // ================= CONTROL DE ASISTENCIA / CHECK-IN / IMPLEMENTOS =================
     fun registrarCheckIn(reserva: ReservaModel) {
         viewModelScope.launch {
-            val actualizada = deportesRepository.registrarCheckIn(reserva)
-            _resultadoEscaneoQr.value = ResultadoEscaneoQr(
-                codigoLeido = actualizada.codigoPaseEfectivo(),
-                reserva = actualizada,
-                mensajeEstado = "✔ CHECK-IN CONFIRMADO a las ${actualizada.horaCheckIn} hrs."
-            )
+            deportesRepository.registrarCheckIn(reserva)
         }
     }
 
     fun marcarNoShow(reserva: ReservaModel) {
         viewModelScope.launch {
-            val actualizada = deportesRepository.marcarNoShow(reserva)
-            if (_resultadoEscaneoQr.value?.reserva?.id == reserva.id) {
-                _resultadoEscaneoQr.value = ResultadoEscaneoQr(
-                    codigoLeido = actualizada.codigoPaseEfectivo(),
-                    reserva = actualizada,
-                    mensajeEstado = "Marcado como NO-SHOW (inasistencia registrada)."
-                )
-            }
+            deportesRepository.marcarNoShow(reserva)
         }
     }
 
     fun alternarImplementosDevueltos(reserva: ReservaModel) {
         viewModelScope.launch {
-            val actualizada = deportesRepository.alternarImplementosDevueltos(reserva)
-            if (_resultadoEscaneoQr.value?.reserva?.id == reserva.id) {
-                _resultadoEscaneoQr.update { it?.copy(reserva = actualizada) }
-            }
+            deportesRepository.alternarImplementosDevueltos(reserva)
         }
     }
 
@@ -532,7 +604,8 @@ class AdminViewModel(
                 val app = (this[APPLICATION_KEY] as DeportesApplication)
                 AdminViewModel(
                     appContext = app.applicationContext,
-                    deportesRepository = app.deportesRepository
+                    deportesRepository = app.deportesRepository,
+                    preferenciasRepository = app.preferenciasRepository
                 )
             }
         }

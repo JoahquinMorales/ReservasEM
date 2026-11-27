@@ -191,13 +191,13 @@ fun ConfirmarReservaScreen(
                     .fillMaxWidth()
                     .height(52.dp)
             ) {
-                Icon(Icons.Default.QrCode2, contentDescription = null, tint = Color.White)
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = if (state.semanasRecurrencia > 1) {
-                        "Confirmar ${state.semanasRecurrencia} reservas y ver QR"
+                        "Confirmar ${state.semanasRecurrencia} reservas"
                     } else {
-                        "Confirmar y obtener Pase QR"
+                        "Confirmar Solicitud de Reserva"
                     },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,

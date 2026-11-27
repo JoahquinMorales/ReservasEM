@@ -210,9 +210,9 @@ class ChatbotViewModel(
                                 )
                             }
                             agregarRespuestaBot(
-                                texto = "¡Listo! Reservé ${creada.nombreCancha} para el ${creada.fechaVisible()} (${creada.bloqueHorario}).\nFolio Pase QR: ${creada.codigoPase}",
+                                texto = "¡Listo! Reservé ${creada.nombreCancha} para el ${creada.fechaVisible()} (${creada.bloqueHorario}).\nFolio: ${creada.codigoPase}",
                                 accionRuta = Rutas.detalleReserva(creada.id),
-                                accionTexto = "VER MI PASE QR"
+                                accionTexto = "VER COMPROBANTE"
                             )
                         },
                         onFailure = { err ->

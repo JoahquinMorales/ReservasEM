@@ -132,7 +132,7 @@ fun ChatbotScreen(
                         )
                         Text(
                             text = if (state.esAdmin) {
-                                "Aprueba solicitudes, revisa mantención o abre el Escáner QR."
+                                "Aprueba solicitudes, revisa mantención o consulta el resumen."
                             } else {
                                 "Escribe «Reservar fútbol martes 18:00» para reservar directo aquí."
                             },

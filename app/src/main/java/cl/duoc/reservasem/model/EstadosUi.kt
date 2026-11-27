@@ -129,5 +129,7 @@ data class SesionActivaUiState(
     val modoOscuro: Boolean = false,
     val modoMantencionGlobal: Boolean = false,
     val fotoPerfilUriString: String = "",
-    val notificacionesActivas: Boolean = true
+    val notificacionesActivas: Boolean = true,
+    val biometriaHabilitada: Boolean = true,
+    val ultimoCorreo: String = ""
 )

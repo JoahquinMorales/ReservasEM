@@ -32,6 +32,9 @@ class AppViewModel(
             initialValue = SesionActivaUiState()
         )
 
+    private val _estaCargandoSesion = MutableStateFlow(true)
+    val estaCargandoSesion: StateFlow<Boolean> = _estaCargandoSesion.asStateFlow()
+
     // Estado para la Foto de Perfil Táctica (Cámara / Galería)
     private val _fotoPerfilUri = MutableStateFlow<Uri?>(null)
     val fotoPerfilUri: StateFlow<Uri?> = _fotoPerfilUri.asStateFlow()
@@ -44,6 +47,10 @@ class AppViewModel(
     val mostrarMensajeMantencion: StateFlow<Boolean> = _mostrarMensajeMantencion.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            preferenciasRepository.sesionFlow.first()
+            _estaCargandoSesion.value = false
+        }
         viewModelScope.launch {
             deportesRepository.poblarBaseDatosInicialSiVacia()
         }
@@ -96,6 +103,12 @@ class AppViewModel(
     fun cambiarNotificaciones(activas: Boolean) {
         viewModelScope.launch {
             preferenciasRepository.cambiarNotificaciones(activas)
+        }
+    }
+
+    fun cambiarBiometria(activada: Boolean) {
+        viewModelScope.launch {
+            preferenciasRepository.cambiarBiometria(activada)
         }
     }
 

@@ -89,7 +89,6 @@ object MotorChatbotReservas : AsistenteIAProvider {
             listOf(
                 SugerenciaRapida("Resumen hoy", "Dame el resumen operativo de hoy"),
                 SugerenciaRapida("Aprobar pendientes", "Aprobar solicitudes pendientes"),
-                SugerenciaRapida("Validar QR Guardia", "¿Cómo escaneo un pase QR?"),
                 SugerenciaRapida("Confirmar usuarios", "¿Hay usuarios por confirmar?"),
                 SugerenciaRapida("Mantención", "¿Qué recintos están en mantención?"),
                 SugerenciaRapida("Reportes PDF/CSV", "Ver estadísticas de reservas")
@@ -99,7 +98,7 @@ object MotorChatbotReservas : AsistenteIAProvider {
                 SugerenciaRapida("Reservar Fútbol hoy", "Quiero reservar fútbol hoy a las 16:15"),
                 SugerenciaRapida("Recintos libres", "¿Qué recintos están disponibles?"),
                 SugerenciaRapida("Horarios", "¿Cuáles son los bloques horarios?"),
-                SugerenciaRapida("Mi Pase QR", "¿Cómo veo mis reservas y mi pase QR?"),
+                SugerenciaRapida("Mis Reservas", "¿Cómo veo mis reservas y mi comprobante?"),
                 SugerenciaRapida("Torneos", "Ver torneos y equipos"),
                 SugerenciaRapida("¿Cómo reservo?", "¿Cómo hago una reserva paso a paso?")
             )
@@ -131,7 +130,7 @@ object MotorChatbotReservas : AsistenteIAProvider {
                 appendLine("• Usuarios por confirmar: $usuariosPendientes")
                 appendLine("• Recintos en mantención: $enMantencion de ${canchas.size}")
                 appendLine()
-                append("Puedes pedirme «Aprobar pendientes», consultar un recinto o abrir el Escáner QR de Guardia.")
+                append("Puedes pedirme «Aprobar pendientes», consultar un recinto o ver el resumen operativo.")
             }
         } else {
             val operativas = canchas.count { !it.enMantencion }
@@ -170,7 +169,7 @@ object MotorChatbotReservas : AsistenteIAProvider {
         if (coincideAlguno(q, "hola", "buenos dias", "buenas tardes", "buenas noches", "hey")) {
             return RespuestaChatbot(
                 texto = if (esAdmin) {
-                    "¡Saludos, ${nombreUsuario.ifBlank { "Oficial" }}! Puedo aprobar solicitudes pendientes aquí mismo, revisar usuarios o abrir el Escáner QR."
+                    "¡Saludos, ${nombreUsuario.ifBlank { "Oficial" }}! Puedo aprobar solicitudes pendientes aquí mismo, revisar usuarios o ver reportes."
                 } else {
                     "¡Hola, ${nombreUsuario.ifBlank { "Usuario" }}! Escríbeme qué cancha, día y hora quieres (ej: «Reservar tenis jueves 09:45») y la reservo contigo en 1 toque."
                 }
@@ -251,7 +250,7 @@ object MotorChatbotReservas : AsistenteIAProvider {
                     appendLine("¡Buenas noticias! ${cancha.nombre} está disponible:")
                     appendLine("• Fecha: ${Horarios.formatearFechaCorta(fechaIso)} ($diaDetectado)")
                     appendLine("• Bloque: $bloqueDetectado")
-                    append("Toca el botón de abajo para confirmar la reserva y generar tu Pase QR ahora mismo.")
+                    append("Toca el botón de abajo para confirmar la reserva y obtener tu comprobante ahora mismo.")
                 },
                 accionInteractiva = AccionChatInteractiva.ConfirmarReservaRapida(
                     canchaId = cancha.id,
@@ -319,7 +318,7 @@ object MotorChatbotReservas : AsistenteIAProvider {
                         appendLine("Reservar es súper simple:")
                         appendLine("1. Elige el recinto, la fecha y un bloque libre de 90 min.")
                         appendLine("2. Indica cuántos asisten (y si necesitas implementos o nómina).")
-                        appendLine("3. Confirma y recibirás al instante tu Pase QR escaneable y compartible.")
+                        appendLine("3. Confirma y recibirás al instante tu comprobante oficial con folio.")
                         append("Tip: también puedes escribirme «Reservar fútbol martes 18:00» aquí mismo.")
                     }.trim(),
                     accionRuta = Rutas.NUEVA_RESERVA,
@@ -327,17 +326,17 @@ object MotorChatbotReservas : AsistenteIAProvider {
                 )
             }
 
-            coincideAlguno(q, "qr", "barra", "pase", "credencial", "ingreso", "entrar", "guardia") -> {
+            coincideAlguno(q, "comprobante", "folio", "pase", "credencial", "ingreso", "entrar", "guardia") -> {
                 val aprobadas = misReservas.count { it.estado.equals("APROBADA", ignoreCase = true) }
                 val pendientes = misReservas.count { it.estado.equals("PENDIENTE", ignoreCase = true) }
                 RespuestaChatbot(
                     texto = buildString {
-                        appendLine("Cada reserva genera un Pase QR real y Código de Barras escaneable en guardia.")
-                        appendLine("• Puedes compartir la imagen del pase por WhatsApp o correo con tus compañeros.")
+                        appendLine("Cada reserva genera un Comprobante Oficial con folio único y estado de autorización.")
+                        appendLine("• Puedes compartir los antecedentes de tu reserva por WhatsApp o correo.")
                         append("• Tienes $aprobadas aprobada(s) y $pendientes pendiente(s).")
                     }.trim(),
                     accionRuta = Rutas.MIS_RESERVAS,
-                    accionTexto = "VER MIS RESERVAS Y QR"
+                    accionTexto = "VER MIS RESERVAS"
                 )
             }
 
@@ -459,7 +458,7 @@ object MotorChatbotReservas : AsistenteIAProvider {
                         appendLine("Puedo ayudarte con:")
                         appendLine("• Reserva rápida en 1 toque (ej: «Reservar fútbol martes 18:00»)")
                         appendLine("• Ver recintos disponibles y horarios libres")
-                        appendLine("• Revisar tus reservas, Pase QR o Lista de Espera")
+                        appendLine("• Revisar tus reservas, comprobantes o Lista de Espera")
                         append("• Ver torneos, equipos y resultados")
                     }.trim()
                 )
@@ -479,11 +478,11 @@ object MotorChatbotReservas : AsistenteIAProvider {
         val enMantencion = canchas.filter { it.enMantencion }
 
         return when {
-            coincideAlguno(q, "escaner", "escanear", "qr", "guardia", "check in", "checkin", "validar pase") -> {
+            coincideAlguno(q, "check in", "checkin", "asistencia", "guardia", "presentismo") -> {
                 RespuestaChatbot(
-                    texto = "Abre el Escáner QR de Guardia para leer pases con la cámara (o ingresar folio manual), validar el acceso en tiempo real y registrar el Check-In y devolución de implementos.",
-                    accionRuta = Rutas.ESCANER_QR,
-                    accionTexto = "ABRIR ESCÁNER QR GUARDIA"
+                    texto = "Puedes revisar y registrar el Check-In de las reservas aprobadas desde la Gestión de Solicitudes o la Ficha de Detalle de cada reserva.",
+                    accionRuta = Rutas.SOLICITUDES_ADMIN,
+                    accionTexto = "GESTIÓN DE SOLICITUDES"
                 )
             }
 
@@ -590,7 +589,7 @@ object MotorChatbotReservas : AsistenteIAProvider {
                     texto = buildString {
                         appendLine("En Modo Administrador puedo ayudarte con:")
                         appendLine("• «Aprobar pendientes» directamente desde el chat")
-                        appendLine("• Abrir el Escáner QR de Control de Guardia")
+                        appendLine("• Gestión de Solicitudes y control de asistencia")
                         appendLine("• Resumen operativo, usuarios por confirmar y recintos en mantención")
                         append("• Reportes gráficos con exportación PDF/CSV y creación de torneos")
                     }.trim()

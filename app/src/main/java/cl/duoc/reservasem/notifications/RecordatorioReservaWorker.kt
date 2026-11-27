@@ -24,7 +24,7 @@ class RecordatorioReservaWorker(
         val correo = inputData.getString(KEY_CORREO) ?: ""
 
         val titulo = "Recordatorio: tu reserva comienza pronto"
-        val mensaje = "$cancha ($horario). Ten a mano tu Pase QR para ingresar por guardia."
+        val mensaje = "$cancha ($horario). Ten a mano tu comprobante de reserva para ingresar por guardia."
 
         NotificadorReservas.mostrarNotificacion(
             context = applicationContext,

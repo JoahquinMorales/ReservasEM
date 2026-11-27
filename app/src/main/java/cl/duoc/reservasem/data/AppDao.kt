@@ -67,6 +67,9 @@ interface AppDao {
     @Query("SELECT * FROM reservas ORDER BY id DESC")
     fun obtenerTodasLasReservas(): Flow<List<ReservaModel>>
 
+    @Query("SELECT * FROM reservas ORDER BY id DESC")
+    suspend fun obtenerTodasLasReservasDirecto(): List<ReservaModel>
+
     @Query("SELECT * FROM reservas WHERE LOWER(correoUsuario) = LOWER(:correo) ORDER BY id DESC")
     fun obtenerReservasPorUsuario(correo: String): Flow<List<ReservaModel>>
 
@@ -75,6 +78,9 @@ interface AppDao {
 
     @Query("SELECT * FROM reservas WHERE UPPER(codigoPase) = UPPER(:codigo) LIMIT 1")
     suspend fun obtenerReservaPorCodigoPase(codigo: String): ReservaModel?
+
+    @Query("SELECT * FROM reservas WHERE UPPER(folio) = UPPER(:folio) LIMIT 1")
+    suspend fun obtenerReservaPorFolio(folio: String): ReservaModel?
 
     @Query(
         """

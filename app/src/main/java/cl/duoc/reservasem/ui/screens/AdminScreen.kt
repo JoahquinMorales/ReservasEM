@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cl.duoc.reservasem.BuildConfig
 import cl.duoc.reservasem.model.ReservaModel
 import cl.duoc.reservasem.model.Validadores
 import cl.duoc.reservasem.navigation.Rutas
@@ -41,6 +42,7 @@ import cl.duoc.reservasem.ui.theme.MilitaryGoldGalon
 import cl.duoc.reservasem.ui.theme.VibrantMilitaryGreen
 import cl.duoc.reservasem.viewmodel.AdminViewModel
 import cl.duoc.reservasem.viewmodel.AppViewModel
+import kotlinx.coroutines.delay
 
 @Composable
 fun AdminScreen(
@@ -52,7 +54,18 @@ fun AdminScreen(
     val resumen by adminViewModel.resumenOperativo.collectAsState()
     val reservas by adminViewModel.reservas.collectAsState()
     val sesion by appViewModel.sesionState.collectAsState()
+    val syncResponse by adminViewModel.estadoSincronizacion.collectAsState()
+    val servidorEnLinea by adminViewModel.servidorEnLinea.collectAsState()
+    val sincronizando by adminViewModel.sincronizando.collectAsState()
     val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        adminViewModel.refrescarReservasDesdeServidor()
+        while (true) {
+            delay(20_000L)
+            adminViewModel.refrescarReservasDesdeServidor(silencioso = true)
+        }
+    }
 
     var reservaARechazar by remember { mutableStateOf<ReservaModel?>(null) }
     var motivoRechazoTexto by remember { mutableStateOf("") }
@@ -143,27 +156,6 @@ fun AdminScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(bottom = 84.dp)
         ) {
-            // Botón destacado de Escáner QR Control de Guardia
-            item {
-                Button(
-                    onClick = { onNavegar(Rutas.ESCANER_QR) },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = BadgeAprobadaCamuflaje),
-                    border = BorderStroke(1.2.dp, MilitaryGoldGalon),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                ) {
-                    Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = MilitaryGoldGalon)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "ABRIR ESCÁNER QR • CONTROL DE GUARDIA",
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White
-                    )
-                }
-            }
-
             item {
                 EncabezadoSeccionTactico(
                     titulo = "Resumen Operativo en Tiempo Real",
@@ -204,7 +196,7 @@ fun AdminScreen(
                     KpiCardTactica(
                         titulo = "Check-In Hoy",
                         valor = "${resumen.reservasConCheckIn}",
-                        icono = Icons.Default.QrCode2,
+                        icono = Icons.Default.HowToReg,
                         colorAcento = MilitaryGoldGalon,
                         modifier = Modifier.weight(1f)
                     )
@@ -257,6 +249,91 @@ fun AdminScreen(
                                 contentDescription = null,
                                 tint = MilitaryGoldGalon
                             )
+                        }
+                    }
+                }
+            }
+
+            item {
+                OutlinedCard(
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.2.dp, MilitaryGoldGalon.copy(alpha = 0.7f)),
+                    colors = CardDefaults.outlinedCardColors(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CloudSync,
+                                contentDescription = null,
+                                tint = MilitaryGoldGalon,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "MICROSERVICIO SPRING BOOT",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MilitaryGoldGalon
+                                )
+                                Text(
+                                    text = "Servidor: ${BuildConfig.BASE_URL}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        if (syncResponse != null) {
+                            val colorSync = when (servidorEnLinea) {
+                                true -> VibrantMilitaryGreen
+                                false -> BadgePendienteAmbar
+                                null -> MilitaryGoldGalon
+                            }
+                            Text(
+                                text = "📡 ${syncResponse!!.mensaje} (${syncResponse!!.reservasProcesadas} reservas)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colorSync,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        Button(
+                            onClick = { adminViewModel.sincronizarConSpringBoot() },
+                            enabled = !sincronizando,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, MilitaryGoldGalon),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (sincronizando) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("SINCRONIZANDO CON SPRING BOOT...")
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Sync,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "SINCRONIZAR RESERVAS CON SPRING BOOT",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
                         }
                     }
                 }

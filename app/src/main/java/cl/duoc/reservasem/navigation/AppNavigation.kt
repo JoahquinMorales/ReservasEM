@@ -1,12 +1,15 @@
 package cl.duoc.reservasem.navigation
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -16,6 +19,8 @@ import androidx.navigation.navArgument
 import cl.duoc.reservasem.ui.components.ContextoNavegacionGlobal
 import cl.duoc.reservasem.ui.components.LocalNavegacionGlobal
 import cl.duoc.reservasem.ui.screens.*
+import cl.duoc.reservasem.ui.theme.MilitaryGoldGalon
+import cl.duoc.reservasem.ui.theme.tacticalCommandBackgroundBrush
 import cl.duoc.reservasem.viewmodel.AdminViewModel
 import cl.duoc.reservasem.viewmodel.AppViewModel
 import cl.duoc.reservasem.viewmodel.CadeteViewModel
@@ -26,12 +31,43 @@ import cl.duoc.reservasem.viewmodel.LoginViewModel
 fun AppNavigation(
     appViewModel: AppViewModel = viewModel(factory = AppViewModel.Factory)
 ) {
-    val navController = rememberNavController()
+    val estaCargandoSesion by appViewModel.estaCargandoSesion.collectAsState()
     val sesion by appViewModel.sesionState.collectAsState()
+
+    if (estaCargandoSesion) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(tacticalCommandBackgroundBrush()),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Shield,
+                    contentDescription = "Escuela Militar",
+                    tint = MilitaryGoldGalon,
+                    modifier = Modifier.size(64.dp)
+                )
+                CircularProgressIndicator(
+                    color = MilitaryGoldGalon,
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+        }
+        return
+    }
+
+    val navController = rememberNavController()
 
     val cadeteViewModel: CadeteViewModel = viewModel(factory = CadeteViewModel.Factory)
     val adminViewModel: AdminViewModel = viewModel(factory = AdminViewModel.Factory)
     val chatbotViewModel: ChatbotViewModel = viewModel(factory = ChatbotViewModel.Factory)
+
+    val notificacionesNoLeidas by cadeteViewModel.notificacionesNoLeidas.collectAsState()
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val rutaActual = navBackStackEntry?.destination?.route ?: ""
@@ -59,6 +95,7 @@ fun AppNavigation(
         rutaActual = rutaActual,
         esAdmin = sesion.rol == "ADMIN",
         nombreUsuario = sesion.nombre.ifBlank { sesion.correo.ifBlank { "Usuario Escuela Militar" } },
+        notificacionesNoLeidas = notificacionesNoLeidas,
         onNavegar = navegarRapido,
         onCerrarSesion = cerrarSesionGlobal
     )
@@ -212,8 +249,11 @@ fun AppNavigation(
                 composable(Rutas.CALENDARIO) {
                     CalendarioScreen(
                         cadeteViewModel = cadeteViewModel,
-                        onSeleccionarBloque = { dia, bloque ->
-                            cadeteViewModel.onDiaSemanaChange(dia)
+                        onSeleccionarBloque = { cancha, fechaIso, bloque ->
+                            if (cancha != null) {
+                                cadeteViewModel.preseleccionarCancha(cancha)
+                            }
+                            cadeteViewModel.onFechaChange(fechaIso)
                             cadeteViewModel.onBloqueHorarioChange(bloque)
                             navController.navigate(Rutas.NUEVA_RESERVA)
                         },
@@ -271,6 +311,12 @@ fun AppNavigation(
                     DetalleEventoScreen(
                         eventoId = eventoId,
                         viewModel = cadeteViewModel,
+                        adminViewModel = adminViewModel,
+                        esAdmin = sesion.rol == "ADMIN",
+                        onInscribirEquipo = { evento ->
+                            cadeteViewModel.preseleccionarEventoParaEquipo(evento)
+                            navController.navigate(Rutas.CREAR_EQUIPO)
+                        },
                         onVolver = { navController.popBackStack() }
                     )
                 }

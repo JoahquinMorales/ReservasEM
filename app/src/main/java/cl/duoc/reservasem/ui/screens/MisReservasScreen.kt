@@ -30,6 +30,7 @@ import cl.duoc.reservasem.ui.theme.BadgeRechazadaOxido
 import cl.duoc.reservasem.ui.theme.MilitaryGoldGalon
 import cl.duoc.reservasem.ui.theme.VibrantMilitaryGreen
 import cl.duoc.reservasem.viewmodel.CadeteViewModel
+import kotlinx.coroutines.delay
 
 @Composable
 fun MisReservasScreen(
@@ -41,10 +42,21 @@ fun MisReservasScreen(
     val reservas by viewModel.todasLasReservas.collectAsState()
     val sesion by viewModel.sesionActiva.collectAsState()
     val listaEspera by viewModel.listaEspera.collectAsState()
+    val sincronizando by viewModel.sincronizandoReservas.collectAsState()
+    val mensajeSync by viewModel.mensajeSyncServidor.collectAsState()
+    val servidorEnLinea by viewModel.servidorEnLinea.collectAsState()
 
     var filtroEstado by remember { mutableStateOf("TODAS") }
     var reservaConCredencialModal by remember { mutableStateOf<ReservaModel?>(null) }
     val context = LocalContext.current
+
+    LaunchedEffect(sesion.correo) {
+        viewModel.refrescarMisReservasDesdeServidor(sesion.correo)
+        while (true) {
+            delay(20_000L)
+            viewModel.refrescarMisReservasDesdeServidor(sesion.correo, silencioso = true)
+        }
+    }
 
     val misReservas = remember(reservas, sesion.correo) {
         if (sesion.correo.isBlank() || sesion.rol == "ADMIN") reservas
@@ -70,7 +82,27 @@ fun MisReservasScreen(
     ScaffoldSecundario(
         titulo = "Mis Reservas",
         subtitulo = "${reservasFiltradas.size} reservas • ${miListaEspera.size} en espera",
-        onVolver = onVolver
+        onVolver = onVolver,
+        accionesExtra = {
+            IconButton(
+                onClick = { viewModel.refrescarMisReservasDesdeServidor(sesion.correo) },
+                enabled = !sincronizando
+            ) {
+                if (sincronizando) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MilitaryGoldGalon
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Actualizar estado de mis reservas",
+                        tint = MilitaryGoldGalon
+                    )
+                }
+            }
+        }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -78,6 +110,41 @@ fun MisReservasScreen(
                 .padding(padding)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
+            if (!mensajeSync.isNullOrBlank()) {
+                val colorEstado = when (servidorEnLinea) {
+                    true -> VibrantMilitaryGreen
+                    false -> BadgePendienteAmbar
+                    null -> MilitaryGoldGalon
+                }
+                Surface(
+                    color = colorEstado.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(0.9.dp, colorEstado.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (servidorEnLinea == true) Icons.Default.CloudDone else Icons.Default.CloudOff,
+                            contentDescription = null,
+                            tint = colorEstado,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = mensajeSync ?: "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -268,13 +335,13 @@ fun MisReservasScreen(
                                             modifier = Modifier.weight(1f)
                                         ) {
                                             Icon(
-                                                Icons.Default.QrCode2,
+                                                Icons.Default.ConfirmationNumber,
                                                 contentDescription = null,
                                                 tint = Color.White,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Ver Pase QR", color = Color.White, fontWeight = FontWeight.Bold)
+                                            Text("Ver Comprobante", color = Color.White, fontWeight = FontWeight.Bold)
                                         }
                                     }
 

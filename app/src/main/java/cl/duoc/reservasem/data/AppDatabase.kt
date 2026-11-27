@@ -24,7 +24,7 @@ import cl.duoc.reservasem.model.UsuarioModel
         NotificacionModel::class,
         PartidoTorneoModel::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

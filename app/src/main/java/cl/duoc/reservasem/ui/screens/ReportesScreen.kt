@@ -131,7 +131,7 @@ fun ReportesScreen(
                         KpiCardTactica(
                             titulo = "Check-In",
                             valor = "${resumen.reservasConCheckIn}",
-                            icono = Icons.Default.QrCodeScanner,
+                            icono = Icons.Default.HowToReg,
                             colorAcento = VibrantMilitaryGreen,
                             modifier = Modifier.weight(1f)
                         )

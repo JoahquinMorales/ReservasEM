@@ -30,6 +30,7 @@ import cl.duoc.reservasem.ui.theme.MilitaryGoldGalon
 import cl.duoc.reservasem.ui.theme.VibrantMilitaryGreen
 import cl.duoc.reservasem.viewmodel.AppViewModel
 import cl.duoc.reservasem.viewmodel.CadeteViewModel
+import kotlinx.coroutines.delay
 
 @Composable
 fun CadeteScreen(
@@ -46,7 +47,17 @@ fun CadeteScreen(
     val busqueda by cadeteViewModel.busquedaTexto.collectAsState()
     val categoriaFiltro by cadeteViewModel.categoriaSeleccionada.collectAsState()
 
-    var reservaQrModal by remember { mutableStateOf<ReservaModel?>(null) }
+    var reservaComprobanteModal by remember { mutableStateOf<ReservaModel?>(null) }
+
+    LaunchedEffect(sesion.correo) {
+        if (sesion.correo.isNotBlank()) {
+            cadeteViewModel.refrescarMisReservasDesdeServidor(sesion.correo)
+            while (true) {
+                delay(20_000L)
+                cadeteViewModel.refrescarMisReservasDesdeServidor(sesion.correo, silencioso = true)
+            }
+        }
+    }
 
     val misReservas = remember(reservas, sesion.correo) {
         if (sesion.correo.isBlank()) reservas
@@ -74,10 +85,10 @@ fun CadeteScreen(
         base.trim().ifBlank { "Usuario" }
     }
 
-    reservaQrModal?.let { reserva ->
+    reservaComprobanteModal?.let { reserva ->
         DialogoCredencialTemporal(
             reserva = reserva,
-            onDismiss = { reservaQrModal = null }
+            onDismiss = { reservaComprobanteModal = null }
         )
     }
 
@@ -97,7 +108,7 @@ fun CadeteScreen(
             contentPadding = PaddingValues(top = 10.dp, bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1. Tu próxima reserva (si existe) con acceso en 1 toque al Pase QR
+            // 1. Tu próxima reserva (si existe) con acceso en 1 toque al comprobante
             if (proximaReserva != null) {
                 item(key = "proxima_reserva") {
                     OutlinedCard(
@@ -154,19 +165,19 @@ fun CadeteScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Button(
-                                    onClick = { reservaQrModal = proximaReserva },
+                                    onClick = { reservaComprobanteModal = proximaReserva },
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = BadgeAprobadaCamuflaje),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.QrCode2,
+                                        imageVector = Icons.Default.ConfirmationNumber,
                                         contentDescription = null,
                                         tint = Color.White,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Ver Pase QR", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("Ver Comprobante", color = Color.White, fontWeight = FontWeight.Bold)
                                 }
                                 OutlinedButton(
                                     onClick = { onNavegar(Rutas.MIS_RESERVAS) },

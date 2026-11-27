@@ -1,13 +1,14 @@
 package cl.duoc.reservasem.model
 
-import android.util.Patterns
-
 /**
  * IE 2.2.1: Centralización y desacoplamiento total de la lógica de validación de formularios.
  * Todas las pantallas y ViewModels consumen este objeto único para garantizar
  * consistencia en las reglas de negocio y en los mensajes de retroalimentación visual.
  */
 object Validadores {
+
+    private val EMAIL_REGEX =
+        "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$".toRegex()
 
     fun validarNombre(nombre: String): String? {
         val limpio = nombre.trim()
@@ -22,7 +23,7 @@ object Validadores {
         val limpio = correo.trim()
         return when {
             limpio.isEmpty() -> "El correo electrónico institucional es obligatorio"
-            !Patterns.EMAIL_ADDRESS.matcher(limpio).matches() ->
+            !EMAIL_REGEX.matches(limpio) ->
                 "Formato de correo inválido (ej: cadete@escuelamilitar.cl)"
             else -> null
         }
