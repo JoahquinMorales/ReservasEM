@@ -54,4 +54,8 @@ interface SpringBootApiServicio {
 
     @GET("actuator/health")
     suspend fun verificarSalud(): Response<Map<String, Any>>
+
+    // En SpringBootApiServicio
+    @DELETE("api/v1/reservas/{folio}")
+    suspend fun eliminarReserva(@Path("folio") folio: String): retrofit2.Response<Unit>
 }

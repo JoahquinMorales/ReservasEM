@@ -13,6 +13,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+gradle.properties
 
 app/release.keystore
 release/
+target/

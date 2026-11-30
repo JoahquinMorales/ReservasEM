@@ -481,7 +481,16 @@ class DeportesRepository(private val appDao: AppDao) {
     }
 
     suspend fun eliminarReserva(reserva: ReservaModel): List<ListaEsperaModel> {
+        val folioEfectivo = reserva.folio.ifBlank { reserva.folioUnico() }
         appDao.eliminarReserva(reserva)
+
+        if (folioEfectivo.isNotBlank()) {
+            runCatching {
+                cl.duoc.reservasem.network.RetrofitCliente.springBootService
+                    .eliminarReserva(folioEfectivo)
+            }
+        }
+
         return notificarListaEsperaPorBloqueLiberado(
             canchaId = reserva.canchaId,
             nombreCancha = reserva.nombreCancha,

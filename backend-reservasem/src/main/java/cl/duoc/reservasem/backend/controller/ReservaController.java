@@ -84,4 +84,11 @@ public class ReservaController {
     ) {
         return ResponseEntity.ok(reservaService.actualizarEstado(folio, request));
     }
-}
+
+    @DeleteMapping("/{folio}")
+    public ResponseEntity<Void> eliminarReservaPorFolio(@PathVariable String folio) {
+        reservaService.eliminarPorFolio(folio);
+        return ResponseEntity.noContent().build();
+    }
+    }
+
