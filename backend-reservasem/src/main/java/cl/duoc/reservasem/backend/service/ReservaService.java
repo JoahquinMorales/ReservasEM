@@ -9,7 +9,8 @@ import cl.duoc.reservasem.backend.repository.CanchaRepository;
 import cl.duoc.reservasem.backend.repository.ReservaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.*;
 
 @Service
@@ -129,6 +130,14 @@ public class ReservaService {
                 procesadas,
                 System.currentTimeMillis()
         );
+    }
+
+    @Transactional
+    public void eliminarPorFolio(String folio) {
+        ReservaEntity entity = reservaRepository.findByFolioIgnoreCase(folio.trim())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "No existe reserva con folio: " + folio));
+        reservaRepository.delete(entity);
     }
 
     @Transactional

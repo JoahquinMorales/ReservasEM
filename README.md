@@ -144,3 +144,105 @@ El archivo ejecutable compilado y firmado queda disponible en:
 | :--- | :--- | :--- | :--- |
 | **Cadete / Usuario** | `cadete@escuelamilitar.cl` | `cadete_1234` | Reservar recintos, consultar clima, ver pases, inscribir equipos en torneos y usar chatbot. |
 | **Oficial Administrador** | `admin@escuelamilitar.cl` | `admin_1234` | Autorizar/rechazar solicitudes, habilitar mantención de canchas, aprobar nuevos usuarios, sincronizar con Spring Boot y exportar reportes. |
+
+---
+
+## 💻 Guía de Ejecución Local (Full-Stack)
+
+El proyecto está compuesto por dos módulos principales:
+* **Backend:** Microservicio en **Spring Boot** con base de datos en memoria/archivo **H2** (`backend-reservasem`).
+* **App Android:** Cliente en **Kotlin** con **Room** (respaldo local) y **Retrofit** (`SpringBootApiServicio` + `DeportesRepository`).
+
+### 📋 Requisitos Previos
+
+* **JDK 17 o 21** (según `pom.xml`) con la variable de entorno `JAVA_HOME` configurada.
+* **Maven** instalado globalmente (`mvn -v`), o un IDE con soporte Java (**VS Code**, **IntelliJ IDEA** o **Android Studio**).
+* **Android Studio** con SDK de Android y un emulador o dispositivo físico conectado (`adb devices`).
+* **Conectividad de red:** Misma red Wi-Fi entre el PC y el teléfono físico (si pruebas en equipo real) o `10.0.2.2` si usas el emulador estándar de Android.
+
+---
+
+## 🚀 Cómo Iniciar el Proyecto
+
+### 1. Iniciar el Backend Spring Boot (`backend-reservasem`)
+
+**Opción A — Desde terminal con Maven:**
+```powershell
+cd backend-reservasem
+mvn spring-boot:run
+```
+
+**Opción B — Desde VS Code / IntelliJ IDEA:**
+1. Abre `backend-reservasem/src/main/java/cl/duoc/reservasem/backend/ReservasEmBackendApplication.java`.
+2. Ejecuta el método `main` (o reinícialo si ya estaba corriendo).
+
+> El servidor quedará escuchando en `http://localhost:8080` (y el endpoint de borrado de reservas en `DELETE /api/v1/reservas/{folio}`).
+
+### 2. Iniciar la App Android
+
+1. Abre la carpeta de Android en **Android Studio**.
+2. Verifica la URL base en `RetrofitCliente` según tu entorno:
+
+| Entorno de Ejecución | URL Base | Observación |
+| :--- | :--- | :--- |
+| **Emulador Android** | `http://10.0.2.2:8080/` | Apunta automáticamente al `localhost` del PC. |
+| **Teléfono físico (Wi-Fi)** | `http://TU_IP_LOCAL_DEL_PC:8080/` | Obtén tu IPv4 en Windows ejecutando `ipconfig`. |
+
+3. Conecta el dispositivo o inicia el emulador y verifica la conexión en terminal:
+```powershell
+adb devices
+```
+4. Haz clic en **Run** (`Shift + F10` en Windows) para compilar e instalar la aplicación.
+
+---
+
+## 🗄️ Consola H2 y Consultas SQL
+
+Con el backend Spring Boot en ejecución, abre la consola de base de datos en tu navegador:
+```text
+http://localhost:8080/h2-console
+```
+Ingresa exactamente la **JDBC URL**, **User Name** y **Password** definidos en `backend-reservasem/src/main/resources/application.properties` (o `application.yml`) y haz clic en **Connect**.
+
+> **Nota:** Si algún nombre de tabla difiere ligeramente (por ejemplo `RESERVA` vs `RESERVAS` o `USUARIO` vs `USUARIOS`), ejecuta primero `SHOW TABLES;` para verificar los nombres exactos.
+
+### Ver todas las tablas
+```sql
+SHOW TABLES;
+```
+
+### Consultar reservas
+```sql
+-- Todas las reservas ordenadas por ID descendente
+SELECT * FROM RESERVAS ORDER BY ID DESC;
+
+-- Buscar una reserva específica por folio
+SELECT * FROM RESERVAS WHERE FOLIO = 'FOLIO-EM-XXXXXXXX';
+
+-- Ver columnas principales de reservas (útil tras un DELETE desde la app)
+SELECT ID, FOLIO, CANCHA_ID, CORREO_USUARIO, FECHA, BLOQUE_HORARIO, ESTADO
+FROM RESERVAS
+ORDER BY ID DESC;
+```
+
+### Consultar usuarios
+```sql
+-- Todos los usuarios registrados
+SELECT * FROM USUARIOS ORDER BY ID DESC;
+
+-- Buscar un usuario por correo
+SELECT ID, CORREO, NOMBRE, ROL, TIPO_SOLICITANTE, ESTADO_CUENTA
+FROM USUARIOS
+WHERE LOWER(CORREO) = LOWER('correo@ejemplo.cl');
+```
+
+### Consultar canchas
+```sql
+-- Todas las canchas / recintos
+SELECT * FROM CANCHAS ORDER BY ID ASC;
+
+-- Ver canchas disponibles o en mantención
+SELECT ID, NOMBRE, CAPACIDAD, EN_MANTENCION, MOTIVO_MANTENCION
+FROM CANCHAS
+ORDER BY ID ASC;
+```
