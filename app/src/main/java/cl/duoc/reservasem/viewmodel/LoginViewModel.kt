@@ -82,9 +82,14 @@ class LoginViewModel(
             else -> "Federación / Entidad Deportiva en Convenio"
         }
         _uiState.update { state ->
+            val tipoBase = if (nuevoGrupoId == "MILITAR_EM" && state.rolSeleccionado == "ADMIN") {
+                "Oficial Escuela Militar"
+            } else {
+                grupo.tipos.firstOrNull() ?: "Cadete Escuela Militar"
+            }
             state.copy(
                 grupoInstitucionId = nuevoGrupoId,
-                tipoSolicitanteRegistro = grupo.tipos.firstOrNull() ?: "Cadete Escuela Militar",
+                tipoSolicitanteRegistro = tipoBase,
                 nombreEntidadInstitucion = entidadPorDefecto,
                 errores = state.errores.copy(entidadError = null, generalError = null)
             )
@@ -108,9 +113,15 @@ class LoginViewModel(
     }
 
     fun seleccionarRol(rol: String) {
-        _uiState.update {
-            it.copy(
+        _uiState.update { state ->
+            val tipoActualizado = if (state.grupoInstitucionId == "MILITAR_EM") {
+                if (rol == "ADMIN") "Oficial Escuela Militar" else "Cadete Escuela Militar"
+            } else {
+                state.tipoSolicitanteRegistro
+            }
+            state.copy(
                 rolSeleccionado = rol,
+                tipoSolicitanteRegistro = tipoActualizado,
                 errores = ErroresFormularioAuth(),
                 sugerirCrearCuenta = false,
                 mensajeExito = null

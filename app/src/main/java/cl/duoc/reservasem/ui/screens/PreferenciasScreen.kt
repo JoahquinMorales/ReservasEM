@@ -22,6 +22,7 @@ fun PreferenciasScreen(
     onVolver: () -> Unit
 ) {
     val sesion by appViewModel.sesionState.collectAsState()
+    val esAdmin = sesion.rol.equals("ADMIN", ignoreCase = true)
 
     ScaffoldSecundario(
         titulo = "PREFERENCIAS VISUALES",
@@ -119,7 +120,10 @@ fun PreferenciasScreen(
             ) {
                 Icon(Icons.Default.Build, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("IR A CONFIGURACIÓN Y MODO MANTENCIÓN", fontWeight = FontWeight.ExtraBold)
+                Text(
+                    text = if (esAdmin) "IR A CONFIGURACIÓN Y MODO MANTENCIÓN" else "IR A CONFIGURACIÓN Y REGLAMENTO",
+                    fontWeight = FontWeight.ExtraBold
+                )
             }
         }
     }
