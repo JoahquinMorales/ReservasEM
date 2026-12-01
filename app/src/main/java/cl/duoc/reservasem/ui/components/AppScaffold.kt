@@ -70,7 +70,7 @@ private fun obtenerItemsMenuLateral(esAdmin: Boolean): List<ItemNavegacionInferi
     return if (esAdmin) {
         listOf(
             ItemNavegacionInferior(Rutas.HOME_ADMIN, "Puesto de Mando Principal", Icons.Default.Shield),
-            ItemNavegacionInferior(Rutas.CHATBOT, "Asistente IA • Mando Admin", Icons.Default.SmartToy),
+            ItemNavegacionInferior(Rutas.CHATBOT, "Chatbot • Mando Admin", Icons.Default.SmartToy),
             ItemNavegacionInferior(Rutas.SOLICITUDES_ADMIN, "Gestión de Solicitudes", Icons.Default.Assignment),
             ItemNavegacionInferior(Rutas.USUARIOS_ADMIN, "Confirmar Nuevos Usuarios", Icons.Default.HowToReg),
             ItemNavegacionInferior(Rutas.INSTALACIONES_ADMIN, "Control y Mantención Recintos", Icons.Default.Build),
@@ -87,7 +87,7 @@ private fun obtenerItemsMenuLateral(esAdmin: Boolean): List<ItemNavegacionInferi
             ItemNavegacionInferior(Rutas.MIS_RESERVAS, "Mis Reservas", Icons.Default.EventAvailable),
             ItemNavegacionInferior(Rutas.CALENDARIO, "Horarios y Lista de Espera", Icons.Default.CalendarMonth),
             ItemNavegacionInferior(Rutas.EVENTOS, "Torneos y Equipos", Icons.Default.EmojiEvents),
-            ItemNavegacionInferior(Rutas.CHATBOT, "Asistente de Reservas", Icons.Default.SmartToy),
+            ItemNavegacionInferior(Rutas.CHATBOT, "Chatbot de Reservas", Icons.Default.SmartToy),
             ItemNavegacionInferior(Rutas.NOTIFICACIONES, "Avisos y Recordatorios", Icons.Default.Notifications),
             ItemNavegacionInferior(Rutas.PERFIL, "Mi Perfil y Ajustes", Icons.Default.Person)
         )
@@ -478,13 +478,13 @@ fun AppScaffold(
                             icon = {
                                 Icon(
                                     imageVector = Icons.Default.SmartToy,
-                                    contentDescription = "Asistente",
+                                    contentDescription = "Chatbot",
                                     tint = MilitaryGoldGalon
                                 )
                             },
                             text = {
                                 Text(
-                                    text = if (esAdmin) "Asistente" else "Ayuda IA",
+                                    text = "Chatbot",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White

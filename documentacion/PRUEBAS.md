@@ -2,11 +2,11 @@
 
 ## 1. Resumen Ejecutivo
 * **Herramienta:** JUnit 4 + Kotlin Test
-* **Total de pruebas ejecutadas:** 34
-* **Aprobadas:** 34 (100%)
+* **Total de pruebas ejecutadas:** 41
+* **Aprobadas:** 41 (100%)
 * **Fallidas:** 0
 * **Omitidas:** 0
-* **Tiempo de ejecución:** ~12 segundos
+* **Tiempo de ejecución:** ~10 segundos
 
 ---
 
@@ -46,10 +46,17 @@
 4. `listaImplementos_parseaCadenaSeparadaPorComas`: Convierte peticiones de material en listas limpias.
 5. `folioUnico_formatoCorrecto`: Genera correlativos normalizados `FOLIO-EM-XXXX`.
 
-### D. NetworkModelosTest (6 pruebas)
+### D. NetworkModelosTest (13 pruebas)
 1. `testMapeoCodigoClimaDespejado`: Mapea WMO 0 a `☀️ Despejado`.
 2. `testMapeoCodigoClimaLluvia`: Mapea WMO 61 a alerta de lluvia moderada/fuerte con `🌧️`.
 3. `testMapeoCodigoClimaTormenta`: Mapea WMO 95 a alerta de tormenta eléctrica con `⛈️`.
 4. `testCondicionClimaTacticoValoresPorDefecto`: Inicializa valores de meteorología de forma segura.
 5. `testMapeoReservaModelAReservaDto`: Valida transformación de modelos de Room Database a DTOs de Spring Boot.
 6. `testSincronizacionResponseDtoValoresPorDefecto`: Comprueba contrato de respuesta del microservicio central.
+7. `testActualizarEstadoReservaDto`: Valida payload de cambio de estado (APROBADA / RECHAZADA).
+8. `testCanchaDtoMapeo`: Valida serialización del catálogo centralizado de canchas.
+9. `testAuthResponseDto`: Valida token de autenticación y datos de usuario retornado.
+10. `testLoginRequestDto`: Valida solicitud de credenciales centralizadas.
+11. `testUsuarioDto`: Valida DTO de perfil de usuario.
+12. `testReservaDtoConFolioNull`: Manejo resiliente de folios generados dinámicamente.
+13. `testSincronizacionResponseDtoConListas`: Valida conciliación de arrays en respuestas remotas.
