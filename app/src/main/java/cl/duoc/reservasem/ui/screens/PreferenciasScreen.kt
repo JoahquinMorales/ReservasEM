@@ -1,5 +1,9 @@
 package cl.duoc.reservasem.ui.screens
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -8,11 +12,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import cl.duoc.reservasem.ui.components.EncabezadoSeccionTactico
 import cl.duoc.reservasem.ui.components.ScaffoldSecundario
 import cl.duoc.reservasem.ui.theme.MilitaryGoldGalon
+import cl.duoc.reservasem.utils.DialogoPermisoRequerido
+import cl.duoc.reservasem.utils.PermisosHelper
 import cl.duoc.reservasem.viewmodel.AppViewModel
 
 @Composable
@@ -23,6 +33,44 @@ fun PreferenciasScreen(
 ) {
     val sesion by appViewModel.sesionState.collectAsState()
     val esAdmin = sesion.rol.equals("ADMIN", ignoreCase = true)
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var permisoSistemaNotif by remember {
+        mutableStateOf(PermisosHelper.tienePermisoNotificaciones(context))
+    }
+    var mostrarDialogoPermisoNotif by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permisoSistemaNotif = PermisosHelper.tienePermisoNotificaciones(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val permisoNotificacionesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { concedido ->
+        permisoSistemaNotif = concedido || PermisosHelper.tienePermisoNotificaciones(context)
+        if (concedido) {
+            appViewModel.cambiarNotificaciones(true)
+        } else {
+            appViewModel.cambiarNotificaciones(false)
+            mostrarDialogoPermisoNotif = true
+        }
+    }
+
+    if (mostrarDialogoPermisoNotif) {
+        DialogoPermisoRequerido(
+            titulo = "Permiso de Notificaciones Requerido",
+            mensaje = "Para recibir avisos de aprobación, rechazo o recordatorios de tus reservas, debes activar las notificaciones del sistema para esta aplicación.",
+            onAbrirAjustes = { PermisosHelper.abrirAjustesNotificaciones(context) },
+            onDismiss = { mostrarDialogoPermisoNotif = false }
+        )
+    }
 
     ScaffoldSecundario(
         titulo = "PREFERENCIAS VISUALES",
@@ -78,14 +126,35 @@ fun PreferenciasScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Notificaciones de Reserva", fontWeight = FontWeight.Bold)
                             Text(
-                                "Avisos inmediatos de aprobación o rechazo",
+                                if (permisoSistemaNotif) {
+                                    "Avisos inmediatos de aprobación o rechazo"
+                                } else {
+                                    "Permiso del teléfono desactivado • Toca para activar"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (permisoSistemaNotif) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                }
                             )
                         }
                         Switch(
-                            checked = sesion.notificacionesActivas,
-                            onCheckedChange = appViewModel::cambiarNotificaciones
+                            checked = sesion.notificacionesActivas && permisoSistemaNotif,
+                            onCheckedChange = { activar ->
+                                if (activar) {
+                                    if (PermisosHelper.tienePermisoNotificaciones(context)) {
+                                        permisoSistemaNotif = true
+                                        appViewModel.cambiarNotificaciones(true)
+                                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        permisoNotificacionesLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        mostrarDialogoPermisoNotif = true
+                                    }
+                                } else {
+                                    appViewModel.cambiarNotificaciones(false)
+                                }
+                            }
                         )
                     }
 

@@ -1,5 +1,6 @@
 package cl.duoc.reservasem.ui.screens
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -44,6 +46,8 @@ import cl.duoc.reservasem.ui.theme.BadgeRechazadaOxido
 import cl.duoc.reservasem.ui.theme.MilitaryGoldGalon
 import cl.duoc.reservasem.ui.theme.OliveTacticalPrimary
 import cl.duoc.reservasem.ui.theme.VibrantMilitaryGreen
+import cl.duoc.reservasem.utils.DialogoPermisoRequerido
+import cl.duoc.reservasem.utils.PermisosHelper
 import cl.duoc.reservasem.viewmodel.ChatbotViewModel
 
 @Composable
@@ -54,7 +58,9 @@ fun ChatbotScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var textoEntrada by remember { mutableStateOf("") }
+    var mostrarDialogoPermisoMic by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val context = LocalContext.current
 
     val launcherVoz = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -70,7 +76,7 @@ fun ChatbotScreen(
         }
     }
 
-    val iniciarDictadoVoz = {
+    val lanzarReconocimientoVoz = {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-CL")
@@ -90,6 +96,33 @@ fun ChatbotScreen(
                 "Este dispositivo no tiene servicio de reconocimiento de voz instalado. Puedes escribir tu consulta o usar las opciones rápidas."
             )
         }
+    }
+
+    val permisoMicrofonoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { concedido ->
+        if (concedido) {
+            lanzarReconocimientoVoz()
+        } else {
+            mostrarDialogoPermisoMic = true
+        }
+    }
+
+    val iniciarDictadoVoz = {
+        if (PermisosHelper.tienePermisoMicrofono(context)) {
+            lanzarReconocimientoVoz()
+        } else {
+            permisoMicrofonoLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    if (mostrarDialogoPermisoMic) {
+        DialogoPermisoRequerido(
+            titulo = "Permiso de Micrófono Requerido",
+            mensaje = "Para dictar consultas y reservas por voz en el chatbot, debe activar el permiso de Micrófono / Grabación de audio en el teléfono.",
+            onAbrirAjustes = { PermisosHelper.abrirAjustesAplicacion(context) },
+            onDismiss = { mostrarDialogoPermisoMic = false }
+        )
     }
 
     LaunchedEffect(state.mensajes.size, state.escribiendo) {
