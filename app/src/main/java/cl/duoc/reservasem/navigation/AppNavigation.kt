@@ -84,6 +84,16 @@ fun AppNavigation(
         }
     }
 
+    val volverAInicio: () -> Unit = {
+        val rutaInicio = if (sesion.rol == "ADMIN") Rutas.HOME_ADMIN else Rutas.HOME_CADETE
+        navController.navigate(rutaInicio) {
+            popUpTo(rutaInicio) {
+                inclusive = false
+            }
+            launchSingleTop = true
+        }
+    }
+
     val cerrarSesionGlobal: () -> Unit = {
         appViewModel.cerrarSesion()
         navController.navigate(Rutas.LOGIN) {
@@ -208,7 +218,7 @@ fun AppNavigation(
                         viewModel = cadeteViewModel,
                         onVerDetalle = { id -> navController.navigate(Rutas.detalleReserva(id)) },
                         onReprogramar = { id -> navController.navigate(Rutas.reprogramarReserva(id)) },
-                        onVolver = { navController.popBackStack() }
+                        onVolver = volverAInicio
                     )
                 }
 
@@ -242,7 +252,7 @@ fun AppNavigation(
                     SolicitudesScreen(
                         viewModel = adminViewModel,
                         onVerDetalle = { id -> navController.navigate(Rutas.detalleReserva(id)) },
-                        onVolver = { navController.popBackStack() }
+                        onVolver = volverAInicio
                     )
                 }
 
@@ -257,7 +267,7 @@ fun AppNavigation(
                             cadeteViewModel.onBloqueHorarioChange(bloque)
                             navController.navigate(Rutas.NUEVA_RESERVA)
                         },
-                        onVolver = { navController.popBackStack() }
+                        onVolver = volverAInicio
                     )
                 }
 
@@ -276,7 +286,7 @@ fun AppNavigation(
                     InstalacionesScreen(
                         viewModel = adminViewModel,
                         onEditarCancha = { id -> navController.navigate(Rutas.editarCancha(id)) },
-                        onVolver = { navController.popBackStack() }
+                        onVolver = volverAInicio
                     )
                 }
 
@@ -299,7 +309,7 @@ fun AppNavigation(
                         onCrearEvento = { navController.navigate(Rutas.CREAR_EVENTO) },
                         onCrearEquipo = { navController.navigate(Rutas.CREAR_EQUIPO) },
                         onVerDetalleEvento = { id -> navController.navigate(Rutas.detalleEvento(id)) },
-                        onVolver = { navController.popBackStack() }
+                        onVolver = volverAInicio
                     )
                 }
 
@@ -339,7 +349,7 @@ fun AppNavigation(
                     UsuariosScreen(
                         viewModel = adminViewModel,
                         onVerDetalleUsuario = { id -> navController.navigate(Rutas.detalleUsuario(id)) },
-                        onVolver = { navController.popBackStack() }
+                        onVolver = volverAInicio
                     )
                 }
 
@@ -358,7 +368,7 @@ fun AppNavigation(
                 composable(Rutas.REPORTES) {
                     ReportesScreen(
                         viewModel = adminViewModel,
-                        onVolver = { navController.popBackStack() }
+                        onVolver = volverAInicio
                     )
                 }
 
@@ -376,7 +386,7 @@ fun AppNavigation(
                         onIrAPreferencias = { navController.navigate(Rutas.PREFERENCIAS) },
                         onIrAConfiguracion = { navController.navigate(Rutas.CONFIGURACION) },
                         onCerrarSesion = cerrarSesionGlobal,
-                        onVolver = { navController.popBackStack() }
+                        onVolver = volverAInicio
                     )
                 }
 

@@ -1,5 +1,9 @@
 package cl.duoc.reservasem.ui.screens
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,14 +21,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import cl.duoc.reservasem.model.NotificacionModel
 import cl.duoc.reservasem.ui.components.ScaffoldSecundario
 import cl.duoc.reservasem.ui.theme.BadgePendienteAmbar
 import cl.duoc.reservasem.ui.theme.BadgeRechazadaOxido
 import cl.duoc.reservasem.ui.theme.MilitaryGoldGalon
 import cl.duoc.reservasem.ui.theme.VibrantMilitaryGreen
+import cl.duoc.reservasem.utils.DialogoPermisoRequerido
+import cl.duoc.reservasem.utils.PermisosHelper
 import cl.duoc.reservasem.viewmodel.CadeteViewModel
 
 @Composable
@@ -34,6 +44,41 @@ fun NotificacionesScreen(
 ) {
     val notificaciones by viewModel.misNotificaciones.collectAsState()
     val noLeidas by viewModel.notificacionesNoLeidas.collectAsState()
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var permisoSistemaNotif by remember {
+        mutableStateOf(PermisosHelper.tienePermisoNotificaciones(context))
+    }
+    var mostrarDialogoPermisoNotif by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permisoSistemaNotif = PermisosHelper.tienePermisoNotificaciones(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val permisoNotificacionesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { concedido ->
+        permisoSistemaNotif = concedido || PermisosHelper.tienePermisoNotificaciones(context)
+        if (!concedido) {
+            mostrarDialogoPermisoNotif = true
+        }
+    }
+
+    if (mostrarDialogoPermisoNotif) {
+        DialogoPermisoRequerido(
+            titulo = "Permiso de Notificaciones Requerido",
+            mensaje = "Para recibir alertas en su teléfono sobre aprobaciones o recordatorios de reserva, active las notificaciones del sistema.",
+            onAbrirAjustes = { PermisosHelper.abrirAjustesNotificaciones(context) },
+            onDismiss = { mostrarDialogoPermisoNotif = false }
+        )
+    }
 
     ScaffoldSecundario(
         titulo = "Avisos y Notificaciones",
@@ -51,52 +96,110 @@ fun NotificacionesScreen(
             }
         }
     ) { padding ->
-        if (notificaciones.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            if (!permisoSistemaNotif) {
+                OutlinedCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.2.dp, BadgePendienteAmbar),
+                    colors = CardDefaults.outlinedCardColors(
+                        containerColor = BadgePendienteAmbar.copy(alpha = 0.14f)
+                    )
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.NotificationsNone,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(44.dp)
-                    )
-                    Text(
-                        text = "No tienes notificaciones todavía",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "Aquí verás aprobaciones, recordatorios y cupos liberados.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.NotificationsOff,
+                                contentDescription = null,
+                                tint = BadgePendienteAmbar
+                            )
+                            Text(
+                                text = "Notificaciones del teléfono desactivadas",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = "Activa el permiso para recibir alertas en tu dispositivo cuando aprueben o rechacen una reserva.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(
+                            onClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    permisoNotificacionesLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    mostrarDialogoPermisoNotif = true
+                                }
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("ACTIVAR PERMISO DE NOTIFICACIONES", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(notificaciones, key = { it.id }) { notif ->
-                    TarjetaNotificacion(
-                        notif = notif,
-                        onClick = {
-                            if (!notif.leida) {
-                                viewModel.marcarNotificacionLeida(notif.id)
+
+            if (notificaciones.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.NotificationsNone,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(44.dp)
+                        )
+                        Text(
+                            text = "No tienes notificaciones todavía",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Aquí verás aprobaciones, recordatorios y cupos liberados.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(notificaciones, key = { it.id }) { notif ->
+                        TarjetaNotificacion(
+                            notif = notif,
+                            onClick = {
+                                if (!notif.leida) {
+                                    viewModel.marcarNotificacionLeida(notif.id)
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
             }
         }

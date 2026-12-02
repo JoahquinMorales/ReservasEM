@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cl.duoc.reservasem.model.Horarios
 import cl.duoc.reservasem.ui.components.CampoTextoTactico
-import cl.duoc.reservasem.ui.components.SelectorTactico
 import cl.duoc.reservasem.ui.components.TextoAjustable
 import cl.duoc.reservasem.ui.theme.BadgeAprobadaCamuflaje
 import cl.duoc.reservasem.ui.theme.MilitaryGoldGalon
@@ -53,16 +52,6 @@ fun LoginScreen(
         if (uiState.loginExitoso) {
             onLoginExitoso()
         }
-    }
-
-    if (uiState.mostrarDialogoEvaluadorGoogle) {
-        DialogoEvaluadorGoogle(
-            rolActual = uiState.rolSeleccionado,
-            onDismiss = { viewModel.mostrarDialogoEvaluadorGoogle(false) },
-            onConfirmar = { correo, nombre ->
-                viewModel.autenticarConGoogleEnRoom(correo, nombre)
-            }
-        )
     }
 
     val commandGradient = tacticalCommandBackgroundBrush()
@@ -246,171 +235,7 @@ fun LoginScreen(
                     }
                 }
 
-                // 2. NUEVO APARTADO: Clasificación por Tipo de Institución (Militar, Colegio, Beneficencia, Federación)
-                OutlinedCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .shadow(
-                            elevation = 4.dp,
-                            shape = cardShape,
-                            ambientColor = MilitaryGoldGalon.copy(alpha = 0.25f)
-                        )
-                        .animateContentSize(),
-                    shape = cardShape,
-                    border = BorderStroke(1.1.dp, MilitaryGoldGalon.copy(alpha = 0.75f)),
-                    colors = CardDefaults.outlinedCardColors(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "2. TIPO DE INSTITUCIÓN / CONVENIO SOLICITANTE",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MilitaryGoldGalon
-                        )
-                        Text(
-                            text = "Seleccione el sector institucional al que pertenece para ingresar o crear cuenta:",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        // Fila 1 de Sectores: Escuela Militar + Colegios / Educación
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            FilterChip(
-                                selected = uiState.grupoInstitucionId == "MILITAR_EM",
-                                onClick = {
-                                    if (!uiState.modoRegistro) {
-                                        viewModel.autocompletarDemoPorSector("MILITAR_EM")
-                                    } else {
-                                        viewModel.onGrupoInstitucionChange("MILITAR_EM")
-                                    }
-                                },
-                                label = {
-                                    TextoAjustable(
-                                        text = "Escuela Militar",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        minFontSize = 9.sp
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(15.dp))
-                                },
-                                shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            FilterChip(
-                                selected = uiState.grupoInstitucionId == "COLEGIO_EDUCACION",
-                                onClick = {
-                                    if (!uiState.modoRegistro) {
-                                        viewModel.autocompletarDemoPorSector("COLEGIO_EDUCACION")
-                                    } else {
-                                        viewModel.onGrupoInstitucionChange("COLEGIO_EDUCACION")
-                                    }
-                                },
-                                label = {
-                                    TextoAjustable(
-                                        text = "Colegio / Univ.",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        minFontSize = 9.sp
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.School, contentDescription = null, modifier = Modifier.size(15.dp))
-                                },
-                                shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
-                        // Fila 2 de Sectores: Beneficencia / Fundación + Federaciones / Clubes
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            FilterChip(
-                                selected = uiState.grupoInstitucionId == "BENEFICENCIA_FUNDACION",
-                                onClick = {
-                                    if (!uiState.modoRegistro) {
-                                        viewModel.autocompletarDemoPorSector("BENEFICENCIA_FUNDACION")
-                                    } else {
-                                        viewModel.onGrupoInstitucionChange("BENEFICENCIA_FUNDACION")
-                                    }
-                                },
-                                label = {
-                                    TextoAjustable(
-                                        text = "Beneficencia",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        minFontSize = 9.sp
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.VolunteerActivism, contentDescription = null, modifier = Modifier.size(15.dp))
-                                },
-                                shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            FilterChip(
-                                selected = uiState.grupoInstitucionId == "FEDERACION_EXTERNA",
-                                onClick = {
-                                    if (!uiState.modoRegistro) {
-                                        viewModel.autocompletarDemoPorSector("FEDERACION_EXTERNA")
-                                    } else {
-                                        viewModel.onGrupoInstitucionChange("FEDERACION_EXTERNA")
-                                    }
-                                },
-                                label = {
-                                    TextoAjustable(
-                                        text = "Federación / Club",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        minFontSize = 9.sp
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.EmojiEvents, contentDescription = null, modifier = Modifier.size(15.dp))
-                                },
-                                shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
-                        // Ficha descriptiva del sector seleccionado
-                        Surface(
-                            color = MilitaryGoldGalon.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(6.dp),
-                            border = BorderStroke(0.8.dp, MilitaryGoldGalon.copy(alpha = 0.55f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                Text(
-                                    text = "Sector activo: ${grupoActual.tituloGrupo}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MilitaryGoldGalon
-                                )
-                                Text(
-                                    text = grupoActual.descripcion,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 3. Selector Iniciar Sesión vs Crear Cuenta
+                // 2. Selector Iniciar Sesión vs Crear Cuenta
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -490,9 +315,9 @@ fun LoginScreen(
                     ) {
                         Text(
                             text = if (uiState.modoRegistro) {
-                                "3. REGISTRO DE CUENTA • ${grupoActual.tituloGrupo.uppercase()}"
+                                "2. REGISTRO DE CUENTA • ${grupoActual.tituloGrupo.uppercase()}"
                             } else {
-                                "3. INGRESO CON CREDENCIALES (${if (uiState.rolSeleccionado == "ADMIN") "OFICIAL ADMIN" else grupoActual.tituloGrupo.uppercase()})"
+                                "2. INGRESO CON CREDENCIALES (${if (uiState.rolSeleccionado == "ADMIN") "OFICIAL ADMIN" else "CADETE / INSTITUCIÓN"})"
                             },
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.ExtraBold,
@@ -501,12 +326,122 @@ fun LoginScreen(
 
                         AnimatedVisibility(visible = uiState.modoRegistro) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SelectorTactico(
-                                    opciones = grupoActual.tipos,
-                                    seleccionActual = uiState.tipoSolicitanteRegistro,
-                                    onSeleccionChange = viewModel::onTipoSolicitanteChange,
-                                    etiqueta = "Subtipo de Solicitante (${grupoActual.tituloGrupo})"
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = "TIPO DE INSTITUCIÓN / CONVENIO SOLICITANTE",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MilitaryGoldGalon
+                                    )
+                                    Text(
+                                        text = "Seleccione el sector institucional al que pertenece:",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        FilterChip(
+                                            selected = uiState.grupoInstitucionId == "MILITAR_EM",
+                                            onClick = { viewModel.onGrupoInstitucionChange("MILITAR_EM") },
+                                            label = {
+                                                TextoAjustable(
+                                                    text = "Escuela Militar",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    minFontSize = 9.sp
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(15.dp))
+                                            },
+                                            shape = RoundedCornerShape(6.dp),
+                                            modifier = Modifier.weight(1f)
+                                        )
+
+                                        FilterChip(
+                                            selected = uiState.grupoInstitucionId == "COLEGIO_EDUCACION",
+                                            onClick = { viewModel.onGrupoInstitucionChange("COLEGIO_EDUCACION") },
+                                            label = {
+                                                TextoAjustable(
+                                                    text = "Colegio / Univ.",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    minFontSize = 9.sp
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(Icons.Default.School, contentDescription = null, modifier = Modifier.size(15.dp))
+                                            },
+                                            shape = RoundedCornerShape(6.dp),
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        FilterChip(
+                                            selected = uiState.grupoInstitucionId == "BENEFICENCIA_FUNDACION",
+                                            onClick = { viewModel.onGrupoInstitucionChange("BENEFICENCIA_FUNDACION") },
+                                            label = {
+                                                TextoAjustable(
+                                                    text = "Beneficencia",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    minFontSize = 9.sp
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(Icons.Default.VolunteerActivism, contentDescription = null, modifier = Modifier.size(15.dp))
+                                            },
+                                            shape = RoundedCornerShape(6.dp),
+                                            modifier = Modifier.weight(1f)
+                                        )
+
+                                        FilterChip(
+                                            selected = uiState.grupoInstitucionId == "FEDERACION_EXTERNA",
+                                            onClick = { viewModel.onGrupoInstitucionChange("FEDERACION_EXTERNA") },
+                                            label = {
+                                                TextoAjustable(
+                                                    text = "Federación / Club",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    minFontSize = 9.sp
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(Icons.Default.EmojiEvents, contentDescription = null, modifier = Modifier.size(15.dp))
+                                            },
+                                            shape = RoundedCornerShape(6.dp),
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+
+                                    Surface(
+                                        color = MilitaryGoldGalon.copy(alpha = 0.12f),
+                                        shape = RoundedCornerShape(6.dp),
+                                        border = BorderStroke(0.8.dp, MilitaryGoldGalon.copy(alpha = 0.55f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                            Text(
+                                                text = "Sector activo: ${grupoActual.tituloGrupo}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = MilitaryGoldGalon
+                                            )
+                                            Text(
+                                                text = grupoActual.descripcion,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
 
                                 CampoTextoTactico(
                                     valor = uiState.nombreEntidadInstitucion,
@@ -675,110 +610,7 @@ fun LoginScreen(
                         )
                     }
                 }
-
-                OutlinedButton(
-                    onClick = { viewModel.iniciarSesionGoogle(context) },
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.2.dp, MilitaryGoldGalon),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 46.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AccountCircle,
-                        contentDescription = "Google",
-                        modifier = Modifier.size(18.dp),
-                        tint = MilitaryGoldGalon
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    TextoAjustable(
-                        text = "CONTINUAR CON GOOGLE",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        minFontSize = 11.sp
-                    )
-                }
             }
         }
     }
-}
-
-@Composable
-private fun DialogoEvaluadorGoogle(
-    rolActual: String,
-    onDismiss: () -> Unit,
-    onConfirmar: (correo: String, nombre: String) -> Unit
-) {
-    var correo by remember {
-        mutableStateOf(
-            if (rolActual == "ADMIN") "evaluador.admin.em@gmail.com"
-            else "evaluador.docente@escuelamilitar.cl"
-        )
-    }
-    var nombre by remember {
-        mutableStateOf(
-            if (rolActual == "ADMIN") "Evaluador Docente (Admin Google)"
-            else "Evaluador Docente Duoc UC"
-        )
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(10.dp),
-        title = {
-            Text(
-                text = "Ingresar como Evaluador Google",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Simulador de Evaluacion Academica (Credential Manager fallback). Confirme la cuenta Google para autenticar en Room:",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                OutlinedTextField(
-                    value = nombre,
-                    onValueChange = { nombre = it },
-                    label = { Text("Nombre", style = MaterialTheme.typography.labelSmall) },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium,
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = correo,
-                    onValueChange = { correo = it },
-                    label = { Text("Correo Google", style = MaterialTheme.typography.labelSmall) },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium,
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onConfirmar(
-                        correo.trim().ifBlank { "evaluador@escuelamilitar.cl" },
-                        nombre.trim().ifBlank { "Evaluador Google EM" }
-                    )
-                },
-                shape = RoundedCornerShape(6.dp)
-            ) {
-                Text("Autenticar", fontWeight = FontWeight.ExtraBold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar")
-            }
-        }
-    )
 }

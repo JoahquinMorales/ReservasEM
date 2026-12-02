@@ -37,6 +37,7 @@ fun PerfilScreen(
     onVolver: () -> Unit
 ) {
     val sesion by appViewModel.sesionState.collectAsState()
+    val esAdmin = sesion.rol.equals("ADMIN", ignoreCase = true)
     val fotoUri by appViewModel.fotoPerfilUri.collectAsState()
     val reservas by cadeteViewModel.todasLasReservas.collectAsState()
 
@@ -48,7 +49,7 @@ fun PerfilScreen(
 
     ScaffoldSecundario(
         titulo = "Perfil Institucional y Credencial",
-        subtitulo = "Validación Biométrica / Credencial Temporal EM",
+        subtitulo = if (esAdmin) "Validación Biométrica / Credencial Temporal EM" else "Cuenta Institucional y Preferencias",
         onVolver = onVolver
     ) { padding ->
         Column(
@@ -110,8 +111,8 @@ fun PerfilScreen(
                 }
             }
 
-            // 2. Credencial Temporal de Ingreso a Recintos Deportivos
-            if (reservaConPaseActivo != null) {
+            // 2. Credencial Temporal de Ingreso a Recintos Deportivos (solo Oficial Admin)
+            if (esAdmin && reservaConPaseActivo != null) {
                 EncabezadoSeccionTactico(
                     titulo = "Credencial Temporal para Ingreso a Recintos",
                     subtitulo = "Pase activo vinculado a su próxima reserva deportiva"
@@ -181,7 +182,7 @@ fun PerfilScreen(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "PANEL DE MANDO Y MODO MANTENCIÓN (DATASTORE)",
+                    text = if (esAdmin) "PANEL DE MANDO Y MODO MANTENCIÓN (DATASTORE)" else "CONFIGURACIÓN, REGLAMENTO Y AYUDA",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.ExtraBold
                 )

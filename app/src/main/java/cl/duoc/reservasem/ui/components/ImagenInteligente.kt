@@ -1,7 +1,6 @@
 package cl.duoc.reservasem.ui.components
 
 import android.Manifest
-import android.content.pm.PackageManager
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
@@ -29,9 +28,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import cl.duoc.reservasem.ui.theme.MilitaryGoldGalon
+import cl.duoc.reservasem.utils.DialogoPermisoRequerido
+import cl.duoc.reservasem.utils.PermisosHelper
 import java.io.File
 
 /**
@@ -62,6 +62,8 @@ fun ImagenInteligente(
     //endregion
 
     //region Launchers Nativos y Contratos
+    var permisoDenegadoTipo by remember { mutableStateOf<String?>(null) }
+
     // Contrato para captura fotográfica en resolución completa mediante URI preasignada
     val camaraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
@@ -71,23 +73,50 @@ fun ImagenInteligente(
         }
     }
 
-    // Solicitud reactiva de permiso peligroso en tiempo de ejecución
+    // Solicitud reactiva de permiso de cámara en tiempo de ejecución
     val permisoCamaraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { concedido ->
         if (concedido) {
             camaraLauncher.launch(uriTemporal)
+        } else {
+            permisoDenegadoTipo = "CAMARA"
         }
-        // TODO: Implementar diálogo explicativo (rationale) si el usuario rechaza el permiso de cámara
     }
 
-    // Contrato para selección de contenido multimedia desde almacenamiento interno o SAF
+    // Contrato para selección de contenido multimedia desde galería
     val galeriaLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
             onFotoCambiada(uri)
         }
+    }
+
+    // Solicitud reactiva de permiso de galería/fotos en tiempo de ejecución
+    val permisoGaleriaLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { resultados ->
+        val concedido = resultados.values.any { it } || PermisosHelper.tienePermisoGaleria(context)
+        if (concedido) {
+            galeriaLauncher.launch("image/*")
+        } else {
+            permisoDenegadoTipo = "GALERIA"
+        }
+    }
+
+    permisoDenegadoTipo?.let { tipo ->
+        val esCamara = tipo == "CAMARA"
+        DialogoPermisoRequerido(
+            titulo = if (esCamara) "Permiso de Cámara Requerido" else "Permiso de Galería Requerido",
+            mensaje = if (esCamara) {
+                "Para tomar una fotografía con la cámara del teléfono, debe activar el permiso de Cámara en el dispositivo."
+            } else {
+                "Para seleccionar una fotografía desde su dispositivo, debe activar el permiso de acceso a Fotos y Galería."
+            },
+            onAbrirAjustes = { PermisosHelper.abrirAjustesAplicacion(context) },
+            onDismiss = { permisoDenegadoTipo = null }
+        )
     }
     //endregion
 
@@ -148,11 +177,7 @@ fun ImagenInteligente(
         ) {
             Button(
                 onClick = {
-                    val tienePermiso = ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.CAMERA
-                    ) == PackageManager.PERMISSION_GRANTED
-                    if (tienePermiso) {
+                    if (PermisosHelper.tienePermisoCamara(context)) {
                         camaraLauncher.launch(uriTemporal)
                     } else {
                         permisoCamaraLauncher.launch(Manifest.permission.CAMERA)
@@ -179,7 +204,13 @@ fun ImagenInteligente(
             }
 
             OutlinedButton(
-                onClick = { galeriaLauncher.launch("image/*") },
+                onClick = {
+                    if (PermisosHelper.tienePermisoGaleria(context)) {
+                        galeriaLauncher.launch("image/*")
+                    } else {
+                        permisoGaleriaLauncher.launch(PermisosHelper.permisosGaleriaRequeridos())
+                    }
+                },
                 shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(1.dp, MilitaryGoldGalon),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),

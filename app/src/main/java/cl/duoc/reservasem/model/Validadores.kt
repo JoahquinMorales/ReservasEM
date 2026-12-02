@@ -30,7 +30,7 @@ object Validadores {
     }
 
     fun validarClave(clave: String): String? {
-        val contieneNumeroOSimbolo = ".*[0-9_!@#\$%^&*()\\-+=].*".toRegex()
+        val contieneNumeroOSimbolo = ".*(?:[0-9]|[^A-Za-z0-9\\s]).*".toRegex()
 
         return when {
             clave.isEmpty() -> "Debe ingresar su contraseña de acceso"
