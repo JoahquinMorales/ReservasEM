@@ -15,12 +15,12 @@
 * **Gestión de Estado / ViewModels:** Arquitectura MVVM con `StateFlow`, `MutableStateFlow`, `combine` y `viewModelFactory`.
 * **Base de Datos Local:** Room 2.7.1 (SQLite con KSP, versión 8), 8 entidades relacionales bajo patrón **Offline-First**.
 * **Persistencia de Preferencias:** DataStore Preferences 1.0.0 (sesión activa, modo oscuro y estado de sincronización).
-* **Seguridad y Biometría:** AndroidX Biometric 1.1.0 (`BiometricPrompt`) y validadores estrictos de formularios.
+* **Seguridad, Permisos y Biometría:** AndroidX Biometric 1.1.0 (`BiometricPrompt`), gestión adaptativa de permisos en tiempo de ejecución (`PermisosHelper`: cámara, micrófono, galería y notificaciones para API 26–35) y validadores estrictos de formularios.
 * **Capa de Red:** Retrofit 2.11.0, OkHttp 4.12.0 con Logging Interceptor y Gson.
 * **APIs Externas:** Open-Meteo REST API (`https://api.open-meteo.com/`) para meteorología en tiempo real sobre el campus.
-* **Backend Microservicio:** Spring Boot 3.x (Spring Web, Spring Data JPA, Spring Actuator, perfiles H2 y PostgreSQL + Docker).
+* **Backend Microservicio:** Spring Boot 3.x (Spring Web, Spring Data JPA, Spring Actuator, perfiles H2 y PostgreSQL + Docker) con trazabilidad de usuarios (`historial_usuarios`) y mantención de recintos.
 * **Chatbot Interactivo:** Motor basado en reglas (`MotorChatbotReservas`) con acciones directas en 1 toque, memoria de conversación, dictado por voz nativo (`RecognizerIntent`), alertas de clima y sincronización Spring Boot.
-* **Firma de Paquetes:** Keystore RSA 2048 bits (`app/release.keystore`), esquema APK Signature v2.
+* **Identidad Visual y Firma de Paquetes:** Ícono institucional adaptativo (`ic_launcher_foreground_logo.png`) y Keystore RSA 2048 bits (`app/release.keystore`), esquema APK Signature v2.
 
 ---
 
@@ -34,14 +34,22 @@
 7. **`lista_espera`:** Asignación automática y notificación ante cancelaciones de recintos con alta demanda.
 8. **`notificaciones`:** Sistema de alertas para autorizaciones, rechazos, mantenciones y torneos.
 
+*(En el microservicio Spring Boot se mantiene además la tabla `historial_usuarios` para auditoría de altas, cambios de estado y eliminaciones de cuentas, así como las marcas de auditoría `fechaActualizacionEstado`, `actualizadoPor` en `usuarios` y `fechaMantencion` en `canchas`.)*
+
 ---
 
 ## 4. Endpoints REST (Microservicio Spring Boot)
-* `POST /api/v1/auth/login`: Validación de credenciales centralizadas.
-* `POST /api/v1/auth/register`: Registro de nuevos usuarios en la base central.
+* `POST /api/v1/auth/login`: Validación de credenciales centralizadas (con migración transparente a BCrypt).
+* `POST /api/v1/auth/register`: Registro de nuevos usuarios en la base central y registro inicial en `historial_usuarios`.
 * `GET /api/v1/auth/usuarios`: Listado sincronizado de usuarios.
+* `PATCH /api/v1/auth/usuarios/{id}/estado`: Actualización del estado de cuenta (`PENDIENTE`, `APROBADO`, `RECHAZADO`) con registro en historial.
+* `GET /api/v1/auth/usuarios/{id}/historial`: Consulta del historial de auditoría de un usuario.
+* `DELETE /api/v1/auth/usuarios/{id}`: Eliminación sincronizada de usuario registrando el evento `"ELIMINADO"` en `historial_usuarios`.
 * `GET /api/v1/canchas`: Sincronización del catálogo de canchas.
-* `GET /api/v1/reservas`: Consulta de reservas centralizadas (con filtro opcional por correo).
+* `PATCH /api/v1/canchas/{id}/mantencion`: Activación/desactivación sincronizada de mantención con motivo obligatorio y marca de fecha (`fechaMantencion`).
+* `GET /api/v1/reservas`: Consulta de reservas centralizadas (con filtros opcionales por correo, RUT o estado).
+* `GET /api/v1/reservas/usuario/{correo}`: Consulta remota de reservas filtradas por correo del usuario.
+* `POST /api/v1/reservas`: Creación o actualización individual de reserva.
 * `POST /api/v1/reservas/sincronizar`: Recepción y conciliación (upsert por folio) de reservas locales hacia el servidor.
 * `PATCH /api/v1/reservas/{folio}/estado`: Aprobación o rechazo sincronizado de solicitudes por el Administrador.
 * `DELETE /api/v1/reservas/{folio}`: Cancelación sincronizada de reserva y liberación de bloque horario.
