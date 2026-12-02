@@ -30,7 +30,7 @@ android {
         }
     }
 
-    val baseUrlDebug = (project.findProperty("BASE_URL_DEBUG") as? String ?: "http://192.168.100.56:8080/")
+    val baseUrlDebug = (project.findProperty("BASE_URL_DEBUG") as? String ?: "http://10.203.51.94:8080/")
         .let { if (it.endsWith("/")) it else "$it/" }
     val baseUrlRelease = (project.findProperty("BASE_URL_RELEASE") as? String ?: "https://TU-BACKEND.onrender.com/")
         .let { if (it.endsWith("/")) it else "$it/" }
