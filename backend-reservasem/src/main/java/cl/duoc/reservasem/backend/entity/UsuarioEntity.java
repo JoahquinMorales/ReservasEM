@@ -1,5 +1,7 @@
 package cl.duoc.reservasem.backend.entity;
 
+import java.time.LocalDateTime;
+
 import jakarta.persistence.*;
 
 @Entity
@@ -27,6 +29,10 @@ public class UsuarioEntity {
 
     @Column(nullable = false)
     private String estadoCuenta = "APROBADO";
+
+    private LocalDateTime fechaActualizacionEstado;
+
+    private String actualizadoPor;
 
     public UsuarioEntity() {
     }
@@ -94,5 +100,21 @@ public class UsuarioEntity {
 
     public void setEstadoCuenta(String estadoCuenta) {
         this.estadoCuenta = estadoCuenta;
+    }
+
+    public LocalDateTime getFechaActualizacionEstado() {
+        return fechaActualizacionEstado;
+    }
+
+    public void setFechaActualizacionEstado(LocalDateTime fechaActualizacionEstado) {
+        this.fechaActualizacionEstado = fechaActualizacionEstado;
+    }
+
+    public String getActualizadoPor() {
+        return actualizadoPor;
+    }
+
+    public void setActualizadoPor(String actualizadoPor) {
+        this.actualizadoPor = actualizadoPor;
     }
 }

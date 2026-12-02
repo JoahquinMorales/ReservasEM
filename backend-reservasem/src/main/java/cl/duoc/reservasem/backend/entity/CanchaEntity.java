@@ -1,5 +1,7 @@
 package cl.duoc.reservasem.backend.entity;
 
+import java.time.LocalDateTime;
+
 import jakarta.persistence.*;
 
 @Entity
@@ -27,6 +29,8 @@ public class CanchaEntity {
     @Column(length = 500)
     private String motivoMantencion = "";
 
+    private LocalDateTime fechaMantencion;
+
     public CanchaEntity() {
     }
 
@@ -38,6 +42,17 @@ public class CanchaEntity {
         this.capacidad = capacidad;
         this.enMantencion = enMantencion;
         this.motivoMantencion = motivoMantencion;
+    }
+
+    public CanchaEntity(Integer id, String nombre, String tipo, String ubicacion, Integer capacidad, Boolean enMantencion, String motivoMantencion, LocalDateTime fechaMantencion) {
+        this.id = id;
+        this.nombre = nombre;
+        this.tipo = tipo;
+        this.ubicacion = ubicacion;
+        this.capacidad = capacidad;
+        this.enMantencion = enMantencion;
+        this.motivoMantencion = motivoMantencion;
+        this.fechaMantencion = fechaMantencion;
     }
 
     public Integer getId() {
@@ -94,5 +109,13 @@ public class CanchaEntity {
 
     public void setMotivoMantencion(String motivoMantencion) {
         this.motivoMantencion = motivoMantencion;
+    }
+
+    public LocalDateTime getFechaMantencion() {
+        return fechaMantencion;
+    }
+
+    public void setFechaMantencion(LocalDateTime fechaMantencion) {
+        this.fechaMantencion = fechaMantencion;
     }
 }

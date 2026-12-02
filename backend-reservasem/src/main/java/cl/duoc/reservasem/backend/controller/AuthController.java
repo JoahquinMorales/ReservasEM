@@ -4,6 +4,7 @@ import cl.duoc.reservasem.backend.dto.AuthResponseDto;
 import cl.duoc.reservasem.backend.dto.LoginRequestDto;
 import cl.duoc.reservasem.backend.dto.RegisterRequestDto;
 import cl.duoc.reservasem.backend.dto.UsuarioDto;
+import cl.duoc.reservasem.backend.entity.HistorialUsuarioEntity;
 import cl.duoc.reservasem.backend.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -45,5 +46,30 @@ public class AuthController {
     @GetMapping("/usuarios")
     public List<UsuarioDto> listarUsuarios() {
         return authService.listarUsuarios();
+    }
+
+    @PatchMapping("/usuarios/{id}/estado")
+    public ResponseEntity<?> cambiarEstadoUsuario(
+            @PathVariable Long id,
+            @RequestParam String estadoCuenta,
+            @RequestParam(defaultValue = "admin") String actualizadoPor) {
+        try {
+            return ResponseEntity.ok(authService.actualizarEstadoCuenta(id, estadoCuenta, actualizadoPor));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
+    }
+
+    @GetMapping("/usuarios/{id}/historial")
+    public List<HistorialUsuarioEntity> listarHistorialUsuario(@PathVariable Long id) {
+        return authService.listarHistorialUsuario(id);
+    }
+
+    @DeleteMapping("/usuarios/{id}")
+    public ResponseEntity<Void> eliminarUsuario(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "admin") String eliminadoPor) {
+        authService.eliminarUsuario(id, eliminadoPor);
+        return ResponseEntity.noContent().build();
     }
 }

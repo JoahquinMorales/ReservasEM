@@ -1,0 +1,3 @@
+2026-11-30 20:43:33.957058-03:00 jdbc[24]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Table "HISTORIAL_USUARIOS" not found; SQL statement:
+SELECT * FROM HISTORIAL_USUARIOS [42102-224]

@@ -24,6 +24,13 @@ interface SpringBootApiServicio {
     @GET("api/v1/canchas")
     suspend fun listarCanchas(): Response<List<CanchaDto>>
 
+    @PATCH("api/v1/canchas/{id}/mantencion")
+    suspend fun actualizarMantencionCancha(
+        @Path("id") id: Int,
+        @Query("enMantencion") enMantencion: Boolean,
+        @Query("motivoMantencion") motivoMantencion: String = ""
+    ): Response<CanchaDto>
+
     @GET("api/v1/reservas")
     suspend fun listarReservas(
         @Query("correo") correo: String? = null,
@@ -58,4 +65,10 @@ interface SpringBootApiServicio {
     // En SpringBootApiServicio
     @DELETE("api/v1/reservas/{folio}")
     suspend fun eliminarReserva(@Path("folio") folio: String): retrofit2.Response<Unit>
+
+    @DELETE("api/v1/auth/usuarios/{id}")
+    suspend fun eliminarUsuarioAuth(
+        @Path("id") id: Long,
+        @Query("eliminadoPor") eliminadoPor: String = "admin"
+    ): Response<Unit>
 }

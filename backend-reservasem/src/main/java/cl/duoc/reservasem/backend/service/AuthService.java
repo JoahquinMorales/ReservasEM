@@ -4,12 +4,15 @@ import cl.duoc.reservasem.backend.dto.AuthResponseDto;
 import cl.duoc.reservasem.backend.dto.LoginRequestDto;
 import cl.duoc.reservasem.backend.dto.RegisterRequestDto;
 import cl.duoc.reservasem.backend.dto.UsuarioDto;
+import cl.duoc.reservasem.backend.entity.HistorialUsuarioEntity;
 import cl.duoc.reservasem.backend.entity.UsuarioEntity;
+import cl.duoc.reservasem.backend.repository.HistorialUsuarioRepository;
 import cl.duoc.reservasem.backend.repository.UsuarioRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -19,10 +22,14 @@ import java.util.UUID;
 public class AuthService {
 
     private final UsuarioRepository usuarioRepository;
+    private final HistorialUsuarioRepository historialUsuarioRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public AuthService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder) {
+    public AuthService(UsuarioRepository usuarioRepository,
+                       HistorialUsuarioRepository historialUsuarioRepository,
+                       PasswordEncoder passwordEncoder) {
         this.usuarioRepository = usuarioRepository;
+        this.historialUsuarioRepository = historialUsuarioRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -38,16 +45,30 @@ public class AuthService {
                 ? ("ADMIN".equals(rolNormalizado) ? "Oficial Escuela Militar" : "Cadete Escuela Militar")
                 : solicitud.tipoSolicitante().trim();
 
+        LocalDateTime ahora = LocalDateTime.now();
+        String estadoInicial = "APROBADO";
         String hashBcrypt = passwordEncoder.encode(solicitud.contrasena());
+
         UsuarioEntity nuevo = new UsuarioEntity(
                 correoNormalizado,
                 hashBcrypt,
                 solicitud.nombre().trim(),
                 rolNormalizado,
                 tipoNormalizado,
-                "APROBADO"
+                estadoInicial
         );
+        nuevo.setFechaActualizacionEstado(ahora);
+        nuevo.setActualizadoPor("REGISTRO_APP");
+
         UsuarioEntity guardado = usuarioRepository.save(nuevo);
+
+        historialUsuarioRepository.save(new HistorialUsuarioEntity(
+                guardado.getId(),
+                guardado.getCorreo(),
+                estadoInicial,
+                ahora,
+                "REGISTRO_APP"
+        ));
 
         return new AuthResponseDto(
                 generarToken(),
@@ -87,6 +108,56 @@ public class AuthService {
                 .toList();
     }
 
+    @Transactional
+    public UsuarioDto actualizarEstadoCuenta(Long idUsuario, String nuevoEstado, String actualizadoPor) {
+        String estadoNormalizado = nuevoEstado == null ? "" : nuevoEstado.trim().toUpperCase(Locale.ROOT);
+        if (!List.of("PENDIENTE", "APROBADO", "RECHAZADO").contains(estadoNormalizado)) {
+            throw new IllegalArgumentException("Estado no válido: " + nuevoEstado);
+        }
+
+        UsuarioEntity usuario = usuarioRepository.findById(idUsuario)
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado: " + idUsuario));
+
+        LocalDateTime ahora = LocalDateTime.now();
+        usuario.setEstadoCuenta(estadoNormalizado);
+        usuario.setFechaActualizacionEstado(ahora);
+        usuario.setActualizadoPor(actualizadoPor);
+
+        UsuarioEntity guardado = usuarioRepository.save(usuario);
+
+        historialUsuarioRepository.save(new HistorialUsuarioEntity(
+                guardado.getId(),
+                guardado.getCorreo(),
+                estadoNormalizado,
+                ahora,
+                actualizadoPor
+        ));
+
+        return aDto(guardado);
+    }
+
+    @Transactional(readOnly = true)
+    public List<HistorialUsuarioEntity> listarHistorialUsuario(Long idUsuario) {
+        return historialUsuarioRepository.findByIdUsuarioOrderByFechaActualizacionDesc(idUsuario);
+    }
+
+    @Transactional
+    public void eliminarUsuario(Long idUsuario, String eliminadoPor) {
+        UsuarioEntity usuario = usuarioRepository.findById(idUsuario)
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado: " + idUsuario));
+
+        LocalDateTime ahora = LocalDateTime.now();
+        historialUsuarioRepository.save(new HistorialUsuarioEntity(
+                usuario.getId(),
+                usuario.getCorreo(),
+                "ELIMINADO",
+                ahora,
+                eliminadoPor
+        ));
+
+        usuarioRepository.delete(usuario);
+    }
+
     public boolean esHashBcrypt(String valor) {
         return valor != null && (valor.startsWith("$2a$") || valor.startsWith("$2b$") || valor.startsWith("$2y$"));
     }
@@ -99,7 +170,6 @@ public class AuthService {
         if (esHashBcrypt(almacenada)) {
             return passwordEncoder.matches(clavePlana, almacenada);
         }
-        // Compatibilidad con registros heredados en BD local antes de habilitar BCrypt
         if (almacenada.equals(clavePlana)) {
             usuario.setContrasena(passwordEncoder.encode(clavePlana));
             usuarioRepository.save(usuario);

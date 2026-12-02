@@ -15,8 +15,13 @@ import kotlinx.coroutines.flow.Flow
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import cl.duoc.reservasem.network.RetrofitCliente
+import cl.duoc.reservasem.network.SpringBootApiServicio
 
-class DeportesRepository(private val appDao: AppDao) {
+class DeportesRepository(
+    private val appDao: AppDao,
+    private val apiServicio: SpringBootApiServicio = RetrofitCliente.springBootService
+) {
 
     val todasLasCanchas: Flow<List<CanchaModel>> = appDao.obtenerTodasLasCanchas()
     val todasLasReservas: Flow<List<ReservaModel>> = appDao.obtenerTodasLasReservas()
@@ -303,7 +308,19 @@ class DeportesRepository(private val appDao: AppDao) {
     }
 
     suspend fun eliminarUsuario(idUsuario: Int) {
-        appDao.eliminarUsuarioPorId(idUsuario)
+        android.util.Log.e("Usuarios", "Entro a eliminarUsuario con id=$idUsuario")
+        try {
+            val respuesta = apiServicio.eliminarUsuarioAuth(id = idUsuario.toLong())
+            if (!respuesta.isSuccessful) {
+                android.util.Log.e(
+                    "Usuarios",
+                    "DELETE usuario $idUsuario falló con HTTP ${respuesta.code()}"
+                )
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("Usuarios", "Error al eliminar usuario $idUsuario en backend", e)
+        }
+        appDao.eliminarUsuarioPorId(usuarioId = idUsuario)
     }
 
     // ================= CANCHAS =================
@@ -312,7 +329,24 @@ class DeportesRepository(private val appDao: AppDao) {
     }
 
     suspend fun actualizarEstadoCancha(cancha: CanchaModel): List<ReservaModel> {
+        try {
+            val respuesta = apiServicio.actualizarMantencionCancha(
+                id = cancha.id,
+                enMantencion = cancha.enMantencion,
+                motivoMantencion = cancha.motivoMantencion
+            )
+            if (!respuesta.isSuccessful) {
+                android.util.Log.e(
+                    "Mantencion",
+                    "PATCH cancha ${cancha.id} falló con HTTP ${respuesta.code()}"
+                )
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("Mantencion", "Error de red al enviar PATCH mantencion", e)
+        }
+
         appDao.actualizarCancha(cancha)
+
         if (cancha.enMantencion) {
             val afectadas = appDao.obtenerReservasActivasDeCancha(cancha.id)
             afectadas.forEach { r ->
@@ -329,6 +363,7 @@ class DeportesRepository(private val appDao: AppDao) {
             }
             return afectadas
         }
+
         return emptyList()
     }
 
