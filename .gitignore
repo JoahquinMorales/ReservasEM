@@ -15,6 +15,7 @@
 local.properties
 gradle.properties
 
+# Firma .jks (app/reservasem-release.jks) y APK firmado (release/app-release.apk)
+# se versionan explícitamente en el repositorio por requerimiento de la evaluación EFT DSY1105.
 app/release.keystore
-release/
 target/

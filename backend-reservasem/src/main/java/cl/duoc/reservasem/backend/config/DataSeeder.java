@@ -37,10 +37,10 @@ public class DataSeeder implements CommandLineRunner {
         if (usuarioRepository.count() == 0) {
             usuarioRepository.saveAll(List.of(
                     new UsuarioEntity("admin@escuelamilitar.cl", passwordEncoder.encode("admin_2026"), "Mayor (R) Jefe de Deportes EM", "ADMIN", "Oficial Escuela Militar • Jefatura de Deportes EM", "APROBADO"),
-                    new UsuarioEntity("cadete@escuelamilitar.cl", passwordEncoder.encode("cadete_1234"), "Cadete 3er Año Ignacio Rojas", "USUARIO", "Cadete Escuela Militar • 1ra Compañía EM", "APROBADO"),
-                    new UsuarioEntity("profesor.atletismo@escuelamilitar.cl", passwordEncoder.encode("profe_1234"), "Prof. Carlos Valdivia (Rama Atletismo)", "USUARIO", "Profesor / Instructor Militar • Rama Atletismo EM", "APROBADO"),
-                    new UsuarioEntity("deportes.colegio@alcazar.cl", passwordEncoder.encode("colegio_2026"), "Coordinador Deportivo Colegio Alcázar", "USUARIO", "Colegio / Establecimiento Escolar • Colegio Alcázar de Las Condes", "APROBADO"),
-                    new UsuarioEntity("convenio@beneficencia.cl", passwordEncoder.encode("social_2026"), "Directora Fundación Rehabilitación y Deporte", "USUARIO", "Fundación / Institución de Beneficencia • Fundación Señoras del Ejército", "APROBADO")
+                    new UsuarioEntity("cadete@escuelamilitar.cl", passwordEncoder.encode("cadete_1234"), "Cadete 3er Año Ignacio Rojas", "CADETE", "Cadete Escuela Militar • 1ra Compañía EM", "APROBADO"),
+                    new UsuarioEntity("profesor.atletismo@escuelamilitar.cl", passwordEncoder.encode("profe_1234"), "Prof. Carlos Valdivia (Rama Atletismo)", "INSTRUCTOR", "Profesor / Instructor Militar • Rama Atletismo EM", "APROBADO"),
+                    new UsuarioEntity("deportes.colegio@alcazar.cl", passwordEncoder.encode("colegio_2026"), "Coordinador Deportivo Colegio Alcázar", "EXTERNO", "Colegio / Establecimiento Escolar • Colegio Alcázar de Las Condes", "APROBADO"),
+                    new UsuarioEntity("convenio@beneficencia.cl", passwordEncoder.encode("social_2026"), "Directora Fundación Rehabilitación y Deporte", "EXTERNO", "Fundación / Institución de Beneficencia • Fundación Señoras del Ejército", "APROBADO")
             ));
             return;
         }

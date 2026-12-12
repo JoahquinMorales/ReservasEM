@@ -34,6 +34,23 @@ data class AuthResponseDto(
     @SerializedName("mensaje") val mensaje: String
 )
 
+data class RecuperarContrasenaRequestDto(
+    @SerializedName("correo") val correo: String,
+    @SerializedName("nuevaContrasena") val nuevaContrasena: String
+)
+
+data class RecuperarContrasenaResponseDto(
+    @SerializedName("mensaje") val mensaje: String,
+    @SerializedName("usuario") val usuario: UsuarioDto? = null
+)
+
+data class ActualizarPerfilRequestDto(
+    @SerializedName("correo") val correo: String,
+    @SerializedName("nombre") val nombre: String,
+    @SerializedName("tipoSolicitante") val tipoSolicitante: String,
+    @SerializedName("nuevaContrasena") val nuevaContrasena: String? = null
+)
+
 data class CanchaDto(
     @SerializedName("id") val id: Int,
     @SerializedName("nombre") val nombre: String,

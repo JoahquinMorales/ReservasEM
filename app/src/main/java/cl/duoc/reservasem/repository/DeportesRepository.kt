@@ -127,7 +127,7 @@ class DeportesRepository(
         )
 
         val intentoServidor = runCatching {
-            cl.duoc.reservasem.network.RetrofitCliente.springBootService.registrar(solicitud)
+            apiServicio.registrar(solicitud)
         }
 
         intentoServidor.onSuccess { respuesta ->
@@ -183,7 +183,7 @@ class DeportesRepository(
     suspend fun autenticarUsuarioConBackend(correo: String, contrasena: String): Result<UsuarioModel> {
         val correoLimpio = correo.trim().lowercase()
         val intentoServidor = runCatching {
-            cl.duoc.reservasem.network.RetrofitCliente.springBootService.autenticar(
+            apiServicio.autenticar(
                 cl.duoc.reservasem.network.LoginRequestDto(
                     correo = correoLimpio,
                     contrasena = contrasena
@@ -244,9 +244,125 @@ class DeportesRepository(
         return Result.success(autenticadoLocal)
     }
 
+    /**
+     * Recupera / restablece la contraseña contra el microservicio (POST /api/v1/auth/recuperar)
+     * y actualiza el respaldo local en Room (Offline-First).
+     */
+    suspend fun recuperarContrasenaConBackend(correo: String, nuevaContrasena: String): Result<String> {
+        val correoLimpio = correo.trim().lowercase()
+        val intentoServidor = runCatching {
+            apiServicio.recuperarContrasena(
+                cl.duoc.reservasem.network.RecuperarContrasenaRequestDto(
+                    correo = correoLimpio,
+                    nuevaContrasena = nuevaContrasena
+                )
+            )
+        }
+
+        intentoServidor.onSuccess { respuesta ->
+            when {
+                respuesta.isSuccessful -> {
+                    val existente = appDao.buscarUsuarioPorCorreo(correoLimpio)
+                    if (existente != null) {
+                        appDao.actualizarUsuario(existente.copy(contrasena = nuevaContrasena))
+                    } else {
+                        respuesta.body()?.usuario?.let { dto ->
+                            upsertUsuarioLocalDesdeServidor(dto, contrasenaLocal = nuevaContrasena)
+                        }
+                    }
+                    val mensaje = respuesta.body()?.mensaje
+                        ?: "Contraseña restablecida y sincronizada con el servidor central."
+                    return Result.success(mensaje)
+                }
+                respuesta.code() == 404 -> {
+                    val msg = extraerMensajeErrorServidor(
+                        respuesta.errorBody()?.string(),
+                        "No existe una cuenta registrada con el correo $correoLimpio."
+                    )
+                    return Result.failure(NoSuchElementException(msg))
+                }
+                respuesta.code() in 400..499 -> {
+                    val msg = extraerMensajeErrorServidor(
+                        respuesta.errorBody()?.string(),
+                        "No se pudo restablecer la contraseña (HTTP ${respuesta.code()})."
+                    )
+                    return Result.failure(IllegalArgumentException(msg))
+                }
+            }
+        }
+
+        // Respaldo Offline-First en Room
+        val existenteLocal = appDao.buscarUsuarioPorCorreo(correoLimpio)
+            ?: return Result.failure(
+                NoSuchElementException("No se encontró ninguna cuenta local ni remota con el correo $correoLimpio.")
+            )
+        if (existenteLocal.estadoCuenta.equals("RECHAZADO", ignoreCase = true)) {
+            return Result.failure(SecurityException("La cuenta se encuentra rechazada por Jefatura de Deportes."))
+        }
+        appDao.actualizarUsuario(existenteLocal.copy(contrasena = nuevaContrasena))
+        return Result.success("Contraseña restablecida localmente en modo Offline-First.")
+    }
+
+    /**
+     * Actualiza los datos del perfil (nombre, estamento y contraseña opcional) en el microservicio
+     * (PUT /api/v1/auth/perfil) y en Room local.
+     */
+    suspend fun actualizarPerfilConBackend(
+        correo: String,
+        nuevoNombre: String,
+        nuevoTipoSolicitante: String,
+        nuevaContrasena: String? = null
+    ): Result<UsuarioModel> {
+        val correoLimpio = correo.trim().lowercase()
+        val claveOpcional = nuevaContrasena?.trim()?.takeIf { it.isNotBlank() }
+
+        val intentoServidor = runCatching {
+            apiServicio.actualizarPerfil(
+                cl.duoc.reservasem.network.ActualizarPerfilRequestDto(
+                    correo = correoLimpio,
+                    nombre = nuevoNombre.trim(),
+                    tipoSolicitante = nuevoTipoSolicitante.trim(),
+                    nuevaContrasena = claveOpcional
+                )
+            )
+        }
+
+        intentoServidor.onSuccess { respuesta ->
+            when {
+                respuesta.isSuccessful && respuesta.body() != null -> {
+                    val actualizado = upsertUsuarioLocalDesdeServidor(
+                        dto = respuesta.body()!!,
+                        contrasenaLocal = claveOpcional
+                    )
+                    return Result.success(actualizado)
+                }
+                respuesta.code() in 400..499 -> {
+                    val msg = extraerMensajeErrorServidor(
+                        respuesta.errorBody()?.string(),
+                        "No se pudo actualizar el perfil (HTTP ${respuesta.code()})."
+                    )
+                    return Result.failure(IllegalArgumentException(msg))
+                }
+            }
+        }
+
+        // Respaldo Offline-First en Room
+        val existenteLocal = appDao.buscarUsuarioPorCorreo(correoLimpio)
+            ?: return Result.failure(
+                NoSuchElementException("No se encontró el usuario $correoLimpio para actualizar perfil.")
+            )
+        val actualizadoLocal = existenteLocal.copy(
+            nombre = nuevoNombre.trim(),
+            tipoSolicitante = nuevoTipoSolicitante.trim(),
+            contrasena = claveOpcional ?: existenteLocal.contrasena
+        )
+        appDao.actualizarUsuario(actualizadoLocal)
+        return Result.success(actualizadoLocal)
+    }
+
     suspend fun sincronizarUsuariosDesdeServidor(): Result<Int> {
         return runCatching {
-            val resp = cl.duoc.reservasem.network.RetrofitCliente.springBootService.listarUsuarios()
+            val resp = apiServicio.listarUsuarios()
             if (resp.isSuccessful && resp.body() != null) {
                 val remotos = resp.body()!!
                 remotos.forEach { upsertUsuarioLocalDesdeServidor(it) }

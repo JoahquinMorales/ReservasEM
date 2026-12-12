@@ -26,7 +26,7 @@ object DatosDemostracion {
             correo = "cadete@escuelamilitar.cl",
             contrasena = "cadete_1234",
             nombre = "Cadete 3er Año Ignacio Rojas",
-            rol = "USUARIO",
+            rol = "CADETE",
             tipoSolicitante = "Cadete Escuela Militar • 1ra Compañía EM",
             estadoCuenta = "APROBADO"
         ),
@@ -35,7 +35,7 @@ object DatosDemostracion {
             correo = "profesor.atletismo@escuelamilitar.cl",
             contrasena = "profe_1234",
             nombre = "Prof. Carlos Valdivia (Rama Atletismo)",
-            rol = "USUARIO",
+            rol = "INSTRUCTOR",
             tipoSolicitante = "Profesor / Instructor Militar • Rama Atletismo EM",
             estadoCuenta = "APROBADO"
         ),
@@ -44,7 +44,7 @@ object DatosDemostracion {
             correo = "aspirante.soto@escuelamilitar.cl",
             contrasena = "cadete_2026",
             nombre = "Cadete 1er Año Benjamín Soto",
-            rol = "USUARIO",
+            rol = "CADETE",
             tipoSolicitante = "Cadete Escuela Militar • 2da Compañía EM",
             estadoCuenta = "PENDIENTE"
         ),
@@ -53,7 +53,7 @@ object DatosDemostracion {
             correo = "deportes.colegio@alcazar.cl",
             contrasena = "colegio_2026",
             nombre = "Coordinador Deportivo Colegio Alcázar",
-            rol = "USUARIO",
+            rol = "EXTERNO",
             tipoSolicitante = "Colegio / Establecimiento Escolar • Colegio Alcázar de Las Condes",
             estadoCuenta = "APROBADO"
         ),
@@ -62,7 +62,7 @@ object DatosDemostracion {
             correo = "convenio@beneficencia.cl",
             contrasena = "social_2026",
             nombre = "Directora Fundación Rehabilitación y Deporte",
-            rol = "USUARIO",
+            rol = "EXTERNO",
             tipoSolicitante = "Fundación / Institución de Beneficencia • Fundación Señoras del Ejército",
             estadoCuenta = "APROBADO"
         ),
@@ -71,7 +71,7 @@ object DatosDemostracion {
             correo = "torneos@fedachi.cl",
             contrasena = "deporte_2026",
             nombre = "Delegado Técnico Federación Atlética",
-            rol = "USUARIO",
+            rol = "EXTERNO",
             tipoSolicitante = "Federación / Asociación Deportiva Nacional • FEDACHI",
             estadoCuenta = "PENDIENTE"
         )

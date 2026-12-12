@@ -1,5 +1,10 @@
 package cl.duoc.reservasem.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -72,10 +77,14 @@ fun AppNavigation(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val rutaActual = navBackStackEntry?.destination?.route ?: ""
 
-    val startDestination = when {
-        !sesion.sesionIniciada -> Rutas.LOGIN
-        sesion.rol == "ADMIN" -> Rutas.HOME_ADMIN
-        else -> Rutas.HOME_CADETE
+    val perfilRol = remember(sesion.rol) {
+        cl.duoc.reservasem.model.FabricaRoles.obtenerPerfil(sesion.rol)
+    }
+
+    val startDestination = if (!sesion.sesionIniciada) {
+        Rutas.LOGIN
+    } else {
+        perfilRol.rutaInicio()
     }
 
     val navegarRapido: (String) -> Unit = { rutaDestino ->
@@ -85,7 +94,7 @@ fun AppNavigation(
     }
 
     val volverAInicio: () -> Unit = {
-        val rutaInicio = if (sesion.rol == "ADMIN") Rutas.HOME_ADMIN else Rutas.HOME_CADETE
+        val rutaInicio = perfilRol.rutaInicio()
         navController.navigate(rutaInicio) {
             popUpTo(rutaInicio) {
                 inclusive = false
@@ -103,7 +112,7 @@ fun AppNavigation(
 
     val contextoGlobal = ContextoNavegacionGlobal(
         rutaActual = rutaActual,
-        esAdmin = sesion.rol == "ADMIN",
+        esAdmin = perfilRol.codigoRol == "ADMIN",
         nombreUsuario = sesion.nombre.ifBlank { sesion.correo.ifBlank { "Usuario Escuela Militar" } },
         notificacionesNoLeidas = notificacionesNoLeidas,
         onNavegar = navegarRapido,
@@ -117,6 +126,22 @@ fun AppNavigation(
             NavHost(
                 navController = navController,
                 startDestination = startDestination,
+                enterTransition = {
+                    slideInHorizontally(initialOffsetX = { it / 6 }, animationSpec = tween(260)) +
+                        fadeIn(animationSpec = tween(220))
+                },
+                exitTransition = {
+                    slideOutHorizontally(targetOffsetX = { -it / 8 }, animationSpec = tween(220)) +
+                        fadeOut(animationSpec = tween(180))
+                },
+                popEnterTransition = {
+                    slideInHorizontally(initialOffsetX = { -it / 6 }, animationSpec = tween(260)) +
+                        fadeIn(animationSpec = tween(220))
+                },
+                popExitTransition = {
+                    slideOutHorizontally(targetOffsetX = { it / 8 }, animationSpec = tween(220)) +
+                        fadeOut(animationSpec = tween(180))
+                },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
@@ -128,11 +153,10 @@ fun AppNavigation(
                         modoOscuro = sesion.modoOscuro,
                         onCambiarModoOscuro = appViewModel::cambiarModoOscuro,
                         onLoginExitoso = {
-                            val destino = if (loginViewModel.uiState.value.rolSeleccionado == "ADMIN") {
-                                Rutas.HOME_ADMIN
-                            } else {
-                                Rutas.HOME_CADETE
-                            }
+                            val perfilIngresado = cl.duoc.reservasem.model.FabricaRoles.obtenerPerfil(
+                                loginViewModel.uiState.value.rolSeleccionado
+                            )
+                            val destino = perfilIngresado.rutaInicio()
                             navController.navigate(destino) {
                                 popUpTo(Rutas.LOGIN) { inclusive = true }
                             }
@@ -305,7 +329,7 @@ fun AppNavigation(
                 composable(Rutas.EVENTOS) {
                     EventosScreen(
                         cadeteViewModel = cadeteViewModel,
-                        esAdmin = sesion.rol == "ADMIN",
+                        esAdmin = perfilRol.puedeCrearEventos,
                         onCrearEvento = { navController.navigate(Rutas.CREAR_EVENTO) },
                         onCrearEquipo = { navController.navigate(Rutas.CREAR_EQUIPO) },
                         onVerDetalleEvento = { id -> navController.navigate(Rutas.detalleEvento(id)) },

@@ -18,6 +18,16 @@ interface SpringBootApiServicio {
         @Body solicitud: RegisterRequestDto
     ): Response<AuthResponseDto>
 
+    @POST("api/v1/auth/recuperar")
+    suspend fun recuperarContrasena(
+        @Body solicitud: RecuperarContrasenaRequestDto
+    ): Response<RecuperarContrasenaResponseDto>
+
+    @PUT("api/v1/auth/perfil")
+    suspend fun actualizarPerfil(
+        @Body solicitud: ActualizarPerfilRequestDto
+    ): Response<UsuarioDto>
+
     @GET("api/v1/auth/usuarios")
     suspend fun listarUsuarios(): Response<List<UsuarioDto>>
 

@@ -1,7 +1,9 @@
 package cl.duoc.reservasem.backend.controller;
 
+import cl.duoc.reservasem.backend.dto.ActualizarPerfilRequestDto;
 import cl.duoc.reservasem.backend.dto.AuthResponseDto;
 import cl.duoc.reservasem.backend.dto.LoginRequestDto;
+import cl.duoc.reservasem.backend.dto.RecuperarContrasenaRequestDto;
 import cl.duoc.reservasem.backend.dto.RegisterRequestDto;
 import cl.duoc.reservasem.backend.dto.UsuarioDto;
 import cl.duoc.reservasem.backend.entity.HistorialUsuarioEntity;
@@ -40,6 +42,39 @@ public class AuthController {
         } catch (SecurityException ex) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", ex.getMessage()));
+        }
+    }
+
+    @PostMapping("/recuperar")
+    public ResponseEntity<?> recuperarContrasena(@Valid @RequestBody RecuperarContrasenaRequestDto solicitud) {
+        try {
+            UsuarioDto actualizado = authService.recuperarContrasena(
+                    solicitud.correo(),
+                    solicitud.nuevaContrasena()
+            );
+            return ResponseEntity.ok(Map.of(
+                    "mensaje", "Contraseña restablecida exitosamente en el servidor central.",
+                    "usuario", actualizado
+            ));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", ex.getMessage()));
+        } catch (SecurityException ex) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", ex.getMessage()));
+        }
+    }
+
+    @PutMapping("/perfil")
+    public ResponseEntity<?> actualizarPerfil(@Valid @RequestBody ActualizarPerfilRequestDto solicitud) {
+        try {
+            UsuarioDto actualizado = authService.actualizarPerfil(
+                    solicitud.correo(),
+                    solicitud.nombre(),
+                    solicitud.tipoSolicitante(),
+                    solicitud.nuevaContrasena()
+            );
+            return ResponseEntity.ok(actualizado);
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
         }
     }
 

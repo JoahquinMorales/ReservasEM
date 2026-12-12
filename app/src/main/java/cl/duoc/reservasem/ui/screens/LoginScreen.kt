@@ -142,22 +142,25 @@ fun LoginScreen(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = "1. SELECCIONE PERFIL DE ACCESO",
+                            text = "1. SELECCIONE PERFIL DE ACCESO (4 ROLES)",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = MilitaryGoldGalon
                         )
                         Spacer(modifier = Modifier.height(6.dp))
+                        val perfilRolActual = remember(uiState.rolSeleccionado) {
+                            cl.duoc.reservasem.model.FabricaRoles.obtenerPerfil(uiState.rolSeleccionado)
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             FilterChip(
-                                selected = uiState.rolSeleccionado == "USUARIO",
-                                onClick = { viewModel.seleccionarRol("USUARIO") },
+                                selected = uiState.rolSeleccionado == "CADETE" || uiState.rolSeleccionado == "USUARIO",
+                                onClick = { viewModel.seleccionarRol("CADETE") },
                                 label = {
                                     TextoAjustable(
-                                        text = "Cadete / Institución",
+                                        text = "Cadete EM",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                         minFontSize = 9.sp
@@ -165,6 +168,46 @@ fun LoginScreen(
                                 },
                                 leadingIcon = {
                                     Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                            FilterChip(
+                                selected = uiState.rolSeleccionado == "INSTRUCTOR",
+                                onClick = { viewModel.seleccionarRol("INSTRUCTOR") },
+                                label = {
+                                    TextoAjustable(
+                                        text = "Instructor",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        minFontSize = 9.sp
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.MilitaryTech, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = uiState.rolSeleccionado == "EXTERNO",
+                                onClick = { viewModel.seleccionarRol("EXTERNO") },
+                                label = {
+                                    TextoAjustable(
+                                        text = "Convenio Ext.",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        minFontSize = 9.sp
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Apartment, contentDescription = null, modifier = Modifier.size(16.dp))
                                 },
                                 shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier.weight(1f)
@@ -205,20 +248,24 @@ fun LoginScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = if (uiState.rolSeleccionado == "ADMIN") {
-                                            "Demo Admin: admin@escuelamilitar.cl (clave: admin_2026)"
-                                        } else {
-                                            "Demo Cadete: cadete@escuelamilitar.cl (clave: cadete_1234)"
+                                        text = when (perfilRolActual.codigoRol) {
+                                            "ADMIN" -> "Demo Admin: admin@escuelamilitar.cl (admin_2026)"
+                                            "INSTRUCTOR" -> "Demo Instructor: profesor.atletismo@escuelamilitar.cl (profe_1234)"
+                                            "EXTERNO" -> "Demo Externo: deportes.colegio@alcazar.cl (colegio_2026)"
+                                            else -> "Demo Cadete: cadete@escuelamilitar.cl (cadete_1234)"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.SemiBold
                                     )
+                                    Text(
+                                        text = perfilRolActual.descripcionPrivilegios,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                                 TextButton(
                                     onClick = {
-                                        viewModel.autocompletarCredencialesDemo(
-                                            esAdmin = uiState.rolSeleccionado == "ADMIN"
-                                        )
+                                        viewModel.autocompletarCredencialesPorRol(perfilRolActual.codigoRol)
                                     },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                     modifier = Modifier.heightIn(min = 32.dp)
@@ -487,6 +534,32 @@ fun LoginScreen(
                             visualTransformation = PasswordVisualTransformation()
                         )
 
+                        if (!uiState.modoRegistro) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                TextButton(
+                                    onClick = { viewModel.abrirDialogoRecuperar() },
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.LockReset,
+                                        contentDescription = null,
+                                        tint = MilitaryGoldGalon,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "¿Olvidaste tu contraseña? Recupérala aquí",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MilitaryGoldGalon
+                                    )
+                                }
+                            }
+                        }
+
                         AnimatedVisibility(visible = uiState.mensajeExito != null) {
                             Surface(
                                 color = BadgeAprobadaCamuflaje.copy(alpha = 0.2f),
@@ -611,6 +684,104 @@ fun LoginScreen(
                     }
                 }
             }
+        }
+
+        if (uiState.mostrarDialogoRecuperar) {
+            AlertDialog(
+                onDismissRequest = { viewModel.cerrarDialogoRecuperar() },
+                shape = RoundedCornerShape(12.dp),
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.LockReset,
+                        contentDescription = null,
+                        tint = MilitaryGoldGalon
+                    )
+                },
+                title = {
+                    Text(
+                        text = "Recuperar Contraseña",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Ingrese su correo registrado y defina una nueva contraseña segura. El cambio se sincroniza con el servidor central.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        CampoTextoTactico(
+                            valor = uiState.correoRecuperacion,
+                            onValorChange = viewModel::onCorreoRecuperacionChange,
+                            etiqueta = "Correo institucional registrado",
+                            icono = Icons.Default.Email,
+                            errorMensaje = if (uiState.correoRecuperacion.isNotBlank()) {
+                                cl.duoc.reservasem.model.Validadores.validarCorreo(uiState.correoRecuperacion)
+                            } else null,
+                            textoAyudaValido = "Formato de correo válido"
+                        )
+                        CampoTextoTactico(
+                            valor = uiState.nuevaClaveRecuperacion,
+                            onValorChange = viewModel::onNuevaClaveRecuperacionChange,
+                            etiqueta = "Nueva contraseña (mín. 5 + número/símbolo)",
+                            icono = Icons.Default.Lock,
+                            errorMensaje = if (uiState.nuevaClaveRecuperacion.isNotBlank()) {
+                                cl.duoc.reservasem.model.Validadores.validarClave(uiState.nuevaClaveRecuperacion)
+                            } else null,
+                            textoAyudaValido = "Contraseña segura",
+                            visualTransformation = PasswordVisualTransformation()
+                        )
+                        CampoTextoTactico(
+                            valor = uiState.confirmarClaveRecuperacion,
+                            onValorChange = viewModel::onConfirmarClaveRecuperacionChange,
+                            etiqueta = "Confirmar nueva contraseña",
+                            icono = Icons.Default.VerifiedUser,
+                            errorMensaje = if (uiState.confirmarClaveRecuperacion.isNotBlank() &&
+                                uiState.confirmarClaveRecuperacion != uiState.nuevaClaveRecuperacion
+                            ) "Las contraseñas no coinciden" else null,
+                            textoAyudaValido = "Coincide con la nueva contraseña",
+                            visualTransformation = PasswordVisualTransformation()
+                        )
+                        AnimatedVisibility(visible = uiState.errorRecuperacion != null) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = uiState.errorRecuperacion ?: "",
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(8.dp)
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { viewModel.ejecutarRecuperacionContrasena() },
+                        enabled = !uiState.recuperandoClave,
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        if (uiState.recuperandoClave) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        } else {
+                            Text("Restablecer", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.cerrarDialogoRecuperar() }) {
+                        Text("Cancelar")
+                    }
+                }
+            )
         }
     }
 }

@@ -92,9 +92,13 @@ fun CadeteScreen(
         )
     }
 
+    val perfilRol = remember(sesion.rol) {
+        cl.duoc.reservasem.model.FabricaRoles.obtenerPerfil(sesion.rol)
+    }
+
     AppScaffold(
         titulo = "Reservas EM",
-        subtitulo = "Hola, $primerNombre",
+        subtitulo = "Hola, $primerNombre • ${perfilRol.nombreVisible}",
         rutaActual = Rutas.HOME_CADETE,
         esAdmin = false,
         onNavegar = onNavegar,
@@ -108,6 +112,45 @@ fun CadeteScreen(
             contentPadding = PaddingValues(top = 10.dp, bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // 0. Tarjeta de Rol y Privilegios diferenciados
+            item(key = "rol_activo_banner") {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MilitaryGoldGalon.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = when (perfilRol.codigoRol) {
+                                "INSTRUCTOR" -> Icons.Default.MilitaryTech
+                                "EXTERNO" -> Icons.Default.Apartment
+                                else -> Icons.Default.Shield
+                            },
+                            contentDescription = null,
+                            tint = MilitaryGoldGalon,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Rol activo: ${perfilRol.nombreVisible} (${perfilRol.codigoRol})",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MilitaryGoldGalon
+                            )
+                            Text(
+                                text = perfilRol.descripcionPrivilegios,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
             // 1. Tu próxima reserva (si existe) con acceso en 1 toque al comprobante
             if (proximaReserva != null) {
                 item(key = "proxima_reserva") {

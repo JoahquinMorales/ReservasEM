@@ -158,6 +158,61 @@ public class AuthService {
         usuarioRepository.delete(usuario);
     }
 
+    @Transactional
+    public UsuarioDto recuperarContrasena(String correo, String nuevaContrasena) {
+        String correoNormalizado = correo == null ? "" : correo.trim().toLowerCase(Locale.ROOT);
+        UsuarioEntity usuario = usuarioRepository.findByCorreoIgnoreCase(correoNormalizado)
+                .orElseThrow(() -> new IllegalArgumentException("No existe una cuenta registrada con el correo " + correoNormalizado));
+
+        if ("RECHAZADO".equalsIgnoreCase(usuario.getEstadoCuenta())) {
+            throw new SecurityException("La cuenta se encuentra rechazada por Jefatura de Deportes.");
+        }
+
+        LocalDateTime ahora = LocalDateTime.now();
+        usuario.setContrasena(passwordEncoder.encode(nuevaContrasena));
+        usuario.setFechaActualizacionEstado(ahora);
+        usuario.setActualizadoPor("RECUPERACION_APP");
+
+        UsuarioEntity guardado = usuarioRepository.save(usuario);
+        historialUsuarioRepository.save(new HistorialUsuarioEntity(
+                guardado.getId(),
+                guardado.getCorreo(),
+                "RECUPERACION_CLAVE",
+                ahora,
+                "RECUPERACION_APP"
+        ));
+        return aDto(guardado);
+    }
+
+    @Transactional
+    public UsuarioDto actualizarPerfil(String correo, String nuevoNombre, String nuevoTipoSolicitante, String nuevaContrasena) {
+        String correoNormalizado = correo == null ? "" : correo.trim().toLowerCase(Locale.ROOT);
+        UsuarioEntity usuario = usuarioRepository.findByCorreoIgnoreCase(correoNormalizado)
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado: " + correoNormalizado));
+
+        LocalDateTime ahora = LocalDateTime.now();
+        usuario.setNombre(nuevoNombre.trim());
+        usuario.setTipoSolicitante(nuevoTipoSolicitante.trim());
+        if (nuevaContrasena != null && !nuevaContrasena.isBlank()) {
+            if (nuevaContrasena.trim().length() < 5) {
+                throw new IllegalArgumentException("La nueva contraseña debe tener al menos 5 caracteres.");
+            }
+            usuario.setContrasena(passwordEncoder.encode(nuevaContrasena.trim()));
+        }
+        usuario.setFechaActualizacionEstado(ahora);
+        usuario.setActualizadoPor("PERFIL_APP");
+
+        UsuarioEntity guardado = usuarioRepository.save(usuario);
+        historialUsuarioRepository.save(new HistorialUsuarioEntity(
+                guardado.getId(),
+                guardado.getCorreo(),
+                "PERFIL_ACTUALIZADO",
+                ahora,
+                "PERFIL_APP"
+        ));
+        return aDto(guardado);
+    }
+
     public boolean esHashBcrypt(String valor) {
         return valor != null && (valor.startsWith("$2a$") || valor.startsWith("$2b$") || valor.startsWith("$2y$"));
     }
@@ -179,10 +234,17 @@ public class AuthService {
     }
 
     private String normalizarRol(String rol) {
-        if (rol != null && "ADMIN".equalsIgnoreCase(rol.trim())) {
-            return "ADMIN";
+        if (rol == null) {
+            return "CADETE";
         }
-        return "USUARIO";
+        String r = rol.trim().toUpperCase(Locale.ROOT);
+        return switch (r) {
+            case "ADMIN" -> "ADMIN";
+            case "INSTRUCTOR", "PROFESOR" -> "INSTRUCTOR";
+            case "EXTERNO", "CONVENIO" -> "EXTERNO";
+            case "CADETE", "USUARIO" -> "CADETE";
+            default -> "CADETE";
+        };
     }
 
     private String generarToken() {

@@ -1,44 +1,80 @@
-# Sistema de Gestión de Reservas de Recintos Deportivos • Escuela Militar de Chile
+# ReservasEM — Sistema de Gestión de Reservas de Recintos Deportivos • Escuela Militar de Chile
 
-Aplicación móvil nativa Android para la planificación, asignación, monitoreo operativo y fiscalización de recintos deportivos y polígonos de la **Escuela Militar del Libertador Bernardo O'Higgins**.
+Aplicación móvil nativa Android (Kotlin + Jetpack Compose Material 3) integrada con un microservicio **Spring Boot 3** y la API externa **Open-Meteo** para la planificación, reserva, monitoreo operativo y fiscalización de recintos deportivos y polígonos de la **Escuela Militar del Libertador Bernardo O'Higgins**.
 
 ---
 
-## 📋 Resumen de Cumplimiento de Rúbrica de Evaluación
+## 👥 Integrantes del Equipo (EFT DSY1105)
 
-| Criterio de Demostración | Estado | Implementación Técnica |
+| Integrante | Usuario GitHub / Git | Rol en el Proyecto | Commits Registrados |
+| :--- | :--- | :--- | :---: |
+| **Joahquin Morales** | `JoahquinMorales` | Arquitectura MVVM, Compose UI, Roles POO, Pruebas Unitarias, Chatbot y Firma APK | 16+ |
+| **Sergio Moya** | `NA-D3` | Permisos nativos (`PermisosHelper`), Navegación, Pantallas de Acceso/Perfil e Identidad Visual | 4 |
+| **Mateo Caprile** | `CaprilePy` | Microservicio Spring Boot, Auditoría `historial_usuarios` y Sincronización Bidireccional | 3 |
+| **Matías Pinto** | `Matías Pinto` / `Matias` | Identidad visual oficial institucional (íconos adaptativos y branding Escuela Militar) | 2 |
+
+---
+
+## 📋 Cumplimiento de Requisitos EFT DSY1105
+
+| Criterio / Indicador | Estado | Implementación Verificable |
 | :--- | :---: | :--- |
-| **Diseño visual funcional con Material 3** | ✅ | Jetpack Compose M3, paleta institucional táctica camuflada (`#1C2A1E`, `#D4AF37`, `#3A5A40`), tipografías adaptativas y Dark Mode. |
-| **Formularios validados** | ✅ | Validación en tiempo real de RUT chileno (módulo 11), correos institucionales `@ejercito.cl` / convenios, contraseñas seguras, aforo máximo y motivos operativos. |
-| **Navegación fluida** | ✅ | Jetpack Navigation Compose con rutas tipadas, control de backstack limpio, animaciones de transición y Splash Screen táctico. |
-| **Gestión de estado** | ✅ | Arquitectura MVVM completa con `StateFlow`, estados inmutables, `asStateFlow()` y reactividad desacoplada de la UI. |
-| **Almacenamiento local** | ✅ | **Room Database** (SQLite) con 8 entidades relacionales + **DataStore Preferences** para persistencia de sesión y preferencias de usuario. |
-| **Autenticación Biométrica** | ✅ | Soporte nativo para huella dactilar, reconocimiento facial y PIN del dispositivo (`androidx.biometric:1.1.0`). |
-| **Consumo de APIs externas** | ✅ | **Open-Meteo Weather API** vía **Retrofit 2 + Gson** para consultar temperatura, viento y viabilidad climática en canchas abiertas en tiempo real. |
-| **Conexión con microservicios Spring Boot** | ✅ | Cliente REST Retrofit (`SpringBootApiServicio`) con sincronización bidireccional y resiliencia **Offline-First** (fallback a Room local). |
-| **Pruebas unitarias** | ✅ | **34 pruebas unitarias JUnit 4** aprobadas con 0 fallos (validadores, horarios, modelos y DTOs de red). |
-| **Generación de APK firmado** | ✅ | APK de producción firmado con llave RSA de 2048 bits generado en `release/app-release.apk`. |
-| **Documentación técnica** | ✅ | Manual completo con diagramas de arquitectura, modelo ER, endpoints REST y guía de uso. |
+| **Interfaz Material 3 + Diseño Responsivo** | ✅ | Jetpack Compose M3, paleta táctica institucional (`#1C2A1E`, `#D4AF37`, `#3A5A40`), Modo Claro/Oscuro y soporte adaptativo (`material3-window-size-class`). |
+| **Navegación fluida con animaciones** | ✅ | `NavHost` en `AppNavigation.kt` con transiciones suaves (`fadeIn`/`fadeOut` + `slideInHorizontally`/`slideOutHorizontally`), control de backstack y Splash Screen. |
+| **Formularios validados + feedback visual** | ✅ | Validación en tiempo real (`Validadores.kt`) de RUT chileno módulo 11, correo, contraseña segura, aforo, motivo operativo, recuperación de contraseña y edición de perfil. |
+| **4 Roles diferenciados con POO (Herencia y Polimorfismo)** | ✅ | Jerarquía `abstract class PerfilRolUsuario` con 4 subclases (`RolOficialAdmin`, `RolInstructor`, `RolCadete`, `RolExternoConvenio`) y `FabricaRoles` en `model/RolPolitica.kt`. |
+| **Autenticación completa** | ✅ | Login, Registro, **Recuperación de contraseña** (`POST /api/v1/auth/recuperar`), **Edición de perfil** (`PUT /api/v1/auth/perfil`), Biometría nativa y Google Identity. |
+| **Almacenamiento local (Offline-First)** | ✅ | **Room 2.7.1** (SQLite, 8 entidades relacionales) + **DataStore Preferences** (sesión, tema oscuro, preferencias). |
+| **Recursos nativos del dispositivo (5)** | ✅ | Cámara (fotografía de perfil/credencial), Galería, Biometría (`androidx.biometric`), Micrófono / Dictado por voz (`RecognizerIntent`) y Notificaciones locales (`PermisosHelper`). |
+| **Microservicio propio (Spring Boot)** | ✅ | `backend-reservasem` (Spring Boot 3 + JPA + H2/PostgreSQL + BCrypt + Auditoría `historial_usuarios`) consumido con Retrofit 2 + OkHttp + Gson. |
+| **Consumo de API externa** | ✅ | **Open-Meteo Weather API** en tiempo real para temperatura, viento y alertas meteorológicas sobre canchas abiertas. |
+| **Pruebas unitarias (JUnit + MockK + Coroutines)** | ✅ | **82 pruebas unitarias Android** (incluyendo `LoginViewModelTest`, `AppViewModelTest`, `AdminViewModelTest`, `DeportesRepositoryTest` y `RolPoliticaTest`) + **3 pruebas de integración Spring Boot** = **85 pruebas aprobadas (0 fallos)**. |
+| **APK Firmado con `.jks` en el repositorio** | ✅ | Llave `app/reservasem-release.jks`, configuración `signingConfigs` en `app/build.gradle.kts` y APK release firmado verificado (esquema v2) en `release/app-release.apk`. |
 
 ---
 
-## 🏛️ Arquitectura del Software (MVVM + Clean Architecture)
+## 🛡️ Roles y Privilegios (POO: Herencia y Polimorfismo)
 
-La aplicación sigue las directrices oficiales de Android Architecture Components:
+Implementados en `app/src/main/java/cl/duoc/reservasem/model/RolPolitica.kt` y sincronizados con `AuthService.java`:
+
+| Rol (`rol`) | Clase Polimórfica | Límite Reservas Activas | Prioridad | Privilegios Diferenciados |
+| :--- | :--- | :---: | :---: | :--- |
+| **`ADMIN`** | `RolOficialAdmin` | Ilimitado (`Int.MAX_VALUE`) | Máxima | Panel de Administración completo: aprobar/rechazar reservas y cuentas, activar mantención de canchas, sincronizar servidor, crear torneos y exportar reportes. |
+| **`INSTRUCTOR`** | `RolInstructor` | Hasta **5** reservas activas | Prioritaria | Puede reservar recintos con prioridad operacional y **crear/gestionar torneos y eventos** deportivos. |
+| **`CADETE`** | `RolCadete` | Hasta **3** reservas activas | Estándar | Puede solicitar reservas en recintos operativos, consultar clima, ver pases, inscribirse en torneos y usar el chatbot basado en reglas. |
+| **`EXTERNO`** | `RolExternoConvenio` | Hasta **1** reserva activa | Convenio | Acceso restringido a recintos autorizados por convenio (sin acceso a recintos tácticos restringidos como polígonos de tiro) ni creación de torneos. |
+
+---
+
+## 🔑 Credenciales de Demostración (4 Roles)
+
+| Rol | Correo Electrónico | Contraseña |
+| :--- | :--- | :--- |
+| **Oficial Administrador (`ADMIN`)** | `admin@escuelamilitar.cl` | `admin_1234` |
+| **Instructor Deportivo (`INSTRUCTOR`)** | `instructor@escuelamilitar.cl` | `inst_1234` |
+| **Cadete (`CADETE`)** | `cadete@escuelamilitar.cl` | `cadete_1234` |
+| **Externo en Convenio (`EXTERNO`)** | `externo@convenio.cl` | `ext_1234` |
+
+*(En la pantalla de Login también se incluyen botones de carga rápida por rol y el flujo interactivo `"¿Olvidaste tu contraseña?"`.)*
+
+---
+
+## 🏛️ Arquitectura del Software (MVVM + Offline-First)
 
 ```mermaid
 flowchart TD
     subgraph UI ["Capa de Presentación (Jetpack Compose Material 3)"]
-        LoginScreen["LoginScreen / Biometría"]
-        CadeteScreen["CadeteScreen (Panel Alférez/Cadete)"]
-        NuevaReserva["NuevaReservaScreen (+ Monitoreo Clima)"]
-        AdminScreen["AdminScreen (+ Sync Spring Boot)"]
-        ChatbotScreen["ChatbotScreen (Asistente Táctico)"]
+        LoginScreen["LoginScreen (4 Roles + Biometría + Recuperar Clave)"]
+        CadeteScreen["CadeteScreen (Banner Privilegios + Reservas)"]
+        NuevaReserva["NuevaReservaScreen (+ Clima Open-Meteo)"]
+        AdminScreen["AdminScreen (Gestión + Sync Spring Boot)"]
+        PerfilScreen["PerfilScreen (Edición de Perfil + Privilegios POO)"]
+        ChatbotScreen["ChatbotScreen (Chatbot Basado en Reglas + Voz)"]
     end
 
-    subgraph ViewModel ["Capa de Negocio (ViewModels)"]
+    subgraph ViewModel ["Capa de Negocio (ViewModels + StateFlow)"]
         LoginVM["LoginViewModel"]
-        CadeteVM["CadeteViewModel"]
+        CadeteVM["CadeteViewModel (+ RolPolitica)"]
         AdminVM["AdminViewModel"]
         ChatbotVM["ChatbotViewModel"]
         AppVM["AppViewModel"]
@@ -50,13 +86,13 @@ flowchart TD
     end
 
     subgraph LocalStorage ["Almacenamiento Local (Offline-First)"]
-        RoomDB[("Room Database (SQLite)\n• Usuarios\n• Canchas\n• Reservas\n• Eventos/Equipos\n• Notificaciones")]
-        DataStore[("DataStore Preferences\n• Sesión activa\n• Modo oscuro\n• Biometría")]
+        RoomDB[("Room Database (SQLite)\n8 Entidades Relacionales")]
+        DataStore[("DataStore Preferences\nSesión • Tema • Biometría")]
     end
 
     subgraph RemoteNetwork ["Capa de Red (Retrofit 2 + OkHttp + Gson)"]
-        ClimaApi["API Externa Clima (Open-Meteo)\nCondiciones meteorológicas en tiempo real"]
-        SpringBootApi["Microservicio Spring Boot (REST)\nSincronización central de reservas"]
+        ClimaApi["API Externa: Open-Meteo\nGET /v1/forecast"]
+        SpringBootApi["Microservicio Spring Boot\n/api/v1/auth • /canchas • /reservas"]
     end
 
     UI --> ViewModel
@@ -68,181 +104,115 @@ flowchart TD
 
 ---
 
-## 🌦️ Consumo de APIs Externas (Open-Meteo Weather API)
-* **Endpoint:** `GET https://api.open-meteo.com/v1/forecast`
-* **Parámetros:** Coordenadas de la Escuela Militar (Lat: `-33.419`, Lon: `-70.589`), timezone `America/Santiago`.
-* **Funcionalidad:** En la pantalla de **Nueva Reserva**, la aplicación consulta automáticamente las condiciones del campus:
-  - Temperatura actual y sensación térmica.
-  - Velocidad del viento (para evaluar práctica de tiro en polígono o tenis).
-  - Probabilidad y milímetros de lluvia (alerta de suspensión de canchas al aire libre).
-  - Interpretación automática del código WMO con recomendación operacional táctica.
+## 🌐 Endpoints REST Utilizados
+
+### 1. Microservicio Propio — Spring Boot (`backend-reservasem`)
+
+| Método | Endpoint | Descripción |
+| :---: | :--- | :--- |
+| `POST` | `/api/v1/auth/login` | Autenticación centralizada con BCrypt y retorno de rol normalizado. |
+| `POST` | `/api/v1/auth/register` | Registro de cuentas nuevas + registro inicial en `historial_usuarios`. |
+| `POST` | `/api/v1/auth/recuperar` | Recuperación y restablecimiento de contraseña validando correo institucional y RUT. |
+| `PUT` | `/api/v1/auth/perfil` | Actualización de perfil (nombre, teléfono, contraseña opcional) con trazabilidad en `historial_usuarios`. |
+| `GET` | `/api/v1/auth/usuarios` | Listado sincronizado de cuentas registradas. |
+| `PATCH` | `/api/v1/auth/usuarios/{id}/estado` | Aprobación o rechazo de cuentas (`PENDIENTE`, `APROBADO`, `RECHAZADO`). |
+| `GET` | `/api/v1/auth/usuarios/{id}/historial` | Auditoría histórica de cambios de estado de un usuario. |
+| `DELETE` | `/api/v1/auth/usuarios/{id}` | Eliminación de usuario dejando trazabilidad `"ELIMINADO"` en historial. |
+| `GET` | `/api/v1/canchas` | Catálogo oficial de los 14 recintos deportivos. |
+| `PATCH` | `/api/v1/canchas/{id}/mantencion` | Activación/desactivación de mantención con motivo obligatorio y marca temporal. |
+| `GET` | `/api/v1/reservas` | Listado general de reservas (con filtros por correo, RUT o estado). |
+| `GET` | `/api/v1/reservas/usuario/{correo}` | Reservas asociadas a un usuario específico. |
+| `POST` | `/api/v1/reservas` | Creación o actualización individual de reserva. |
+| `POST` | `/api/v1/reservas/sincronizar` | Sincronización masiva (upsert por folio) desde Room hacia Spring Boot. |
+| `PATCH` | `/api/v1/reservas/{folio}/estado` | Aprobación o rechazo sincronizado de una reserva por folio. |
+| `DELETE` | `/api/v1/reservas/{folio}` | Cancelación de reserva por folio y liberación del bloque horario. |
+| `GET` | `/actuator/health` | Verificación de salud y disponibilidad del microservicio. |
+
+### 2. API Externa — Open-Meteo Weather API
+* **Endpoint:** `GET https://api.open-meteo.com/v1/forecast?latitude=-33.419&longitude=-70.589&current=...&timezone=America/Santiago`
+* **Uso:** Muestra temperatura, viento, lluvia y recomendación operacional para recintos al aire libre en `NuevaReservaScreen` y en el chatbot basado en reglas.
 
 ---
 
-## 🍃 Conexión con Microservicio Spring Boot
-* **Endpoints integrados en la app:**
-  - `POST /api/v1/auth/login`: Autenticación centralizada en el microservicio.
-  - `GET /api/v1/canchas`: Obtención del catálogo oficial de recintos deportivos.
-  - `POST /api/v1/reservas/sincronizar`: Envío y conciliación de reservas locales hacia el servidor central.
-  - `GET /api/v1/reservas/usuario/{correo}`: Consulta remota de reservas históricas.
-  - `GET /actuator/health`: Monitor de salud del microservicio.
-* **Estrategia Offline-First:**
-  - Si el servidor Spring Boot está activo en `http://10.0.2.2:8080/` (o la IP institucional configurada), la app sincroniza en la nube.
-  - Si el servidor está apagado o sin conexión a internet, la app opera de manera transparente e ininterrumpida utilizando **Room Database**, resguardando los datos y evitando cualquier bloqueo de la interfaz.
+## 🧪 Pruebas Automatizadas (85 pruebas aprobadas)
 
----
+El detalle completo de cada caso de prueba se encuentra en [`documentacion/PRUEBAS.md`](documentacion/PRUEBAS.md).
 
-## 🖐️ Autenticación Biométrica
-* Implementada con `androidx.biometric:biometric:1.1.0` en [`BiometriaHelper.kt`](file:///C:/Users/ignac/OneDrive/Documentos/GitHub/ReservasEM/app/src/main/java/cl/duoc/reservasem/util/BiometriaHelper.kt).
-* Permite ingreso instantáneo mediante **Huella Dactilar**, **Reconocimiento Facial** o **PIN/Patrón de dispositivo**.
-* Puede activarse o desactivarse según la preferencia del usuario desde la pantalla de ajustes.
+### Suite Android — JUnit 4 + MockK + Coroutines Test (**82 pruebas**)
+| Archivo de Prueba | Tests | Cobertura |
+| :--- | :---: | :--- |
+| `ValidadoresTest.kt` | 16 | RUT chileno, correos, claves, aforo, motivos y términos. |
+| `DeportesRepositoryTest.kt` | 11 | Login, recuperación de contraseña, edición de perfil, reservas, mantención y poblamiento inicial (MockK + Coroutines). |
+| `ChatbotMotorTest.kt` | 10 | Chatbot basado en reglas, clima, memoria de contexto y acciones directas por rol. |
+| `NetworkModelosTest.kt` | 9 | Mapeo WMO Open-Meteo y DTOs de Spring Boot. |
+| `HorariosTest.kt` | 7 | Bloques oficiales, días hábiles y categorías institucionales. |
+| `LoginViewModelTest.kt` | 7 | Autenticación, 4 roles, validaciones y diálogo de recuperación de contraseña (MockK). |
+| `RolPoliticaTest.kt` | 6 | Herencia y polimorfismo de los 4 roles (`ADMIN`, `INSTRUCTOR`, `CADETE`, `EXTERNO`). |
+| `ReservaModelTest.kt` | 4 | Códigos de pase militar y formateo de fechas. |
+| `DetectorCambiosReservasTest.kt` | 4 | Detección de cambios de estado sin notificaciones duplicadas. |
+| `AppViewModelTest.kt` | 4 | Edición de perfil, validaciones y actualización de estado reactivo (MockK). |
+| `AdminViewModelTest.kt` | 3 | Sincronización y gestión de mantención desde el panel de administración (MockK). |
+| `ExampleUnitTest.kt` | 1 | Prueba base del entorno JUnit. |
 
----
+### Suite Backend — Spring Boot MockMvc (**3 pruebas de integración**)
+* `ReservaFlowIntegrationTest.java`: flujo completo de login/registro/sincronización/aprobación, eliminación por folio `DELETE`, y flujo de recuperación de contraseña (`POST /api/v1/auth/recuperar`) + edición de perfil (`PUT /api/v1/auth/perfil`) con los 4 roles.
 
-## 🧪 Pruebas Unitarias (Unit Tests)
+### Comandos para ejecutar todas las pruebas
+```powershell
+# Pruebas unitarias Android (82 passed, 0 failed)
+.\gradlew :app:testDebugUnitTest
 
-La suite de pruebas unitarias automatizadas valida la lógica crítica de negocio:
-
-* **[`ValidadoresTest.kt`](file:///C:/Users/ignac/OneDrive/Documentos/GitHub/ReservasEM/app/src/test/java/cl/duoc/reservasem/ValidadoresTest.kt) (16 tests):**
-  - Algoritmo de validación de RUT chileno con dígito verificador y casos límite (`K`, ceros, formatos inválidos).
-  - Formato estricto de correo electrónico institucional y contraseñas.
-  - Aforo máximo de participantes y longitud de justificaciones operativas.
-* **[`HorariosTest.kt`](file:///C:/Users/ignac/OneDrive/Documentos/GitHub/ReservasEM/app/src/test/java/cl/duoc/reservasem/HorariosTest.kt) (7 tests):**
-  - Bloques horarios permitidos y cálculo de días hábiles.
-  - Generación de recurrencias semanales y categorías institucionales.
-* **[`ReservaModelTest.kt`](file:///C:/Users/ignac/OneDrive/Documentos/GitHub/ReservasEM/app/src/test/java/cl/duoc/reservasem/ReservaModelTest.kt) (5 tests):**
-  - Generación de Folios únicos (`FOLIO-EM-XXXX`).
-  - Cálculo determinista del código de pase militar y formateo de fechas.
-* **[`NetworkModelosTest.kt`](file:///C:/Users/ignac/OneDrive/Documentos/GitHub/ReservasEM/app/src/test/java/cl/duoc/reservasem/NetworkModelosTest.kt) (6 tests):**
-  - Mapeo de códigos meteorológicos WMO (despejado, lluvia, tormenta).
-  - Transformación bidireccional entre `ReservaModel` (Room) y `ReservaDto` (Spring Boot).
-
-Para ejecutar los tests:
-```bash
-./gradlew testDebugUnitTest
+# Pruebas de integración Backend Spring Boot (3 passed, 0 failed)
+cd backend-reservasem
+mvn test
 ```
-> **Resultado:** `34 passed, 0 skipped, 0 failed` (100% éxito).
 
 ---
 
-## 📦 Generación de APK Firmado (`Release`)
+## 📦 Firma Digital (`.jks`) y APK Release Firmado
 
-La aplicación cuenta con configuración de firma de producción (`signingConfigs`) en [`app/build.gradle.kts`](file:///C:/Users/ignac/OneDrive/Documentos/GitHub/ReservasEM/app/build.gradle.kts) utilizando una clave RSA de 2048 bits (`release.keystore`).
+Todos los artefactos exigidos para despliegue y firma digital se encuentran versionados directamente en el repositorio:
 
-Para compilar el APK firmado:
-```bash
-./gradlew assembleRelease
+| Artefacto | Ruta en el Repositorio | Detalle |
+| :--- | :--- | :--- |
+| **Keystore `.jks`** | `app/reservasem-release.jks` | Clave RSA 2048 bits, alias `reservasem`, `CN=Escuela Militar, OU=Deportes, O=Ejercito de Chile, C=CL` |
+| **Configuración de firma** | `app/build.gradle.kts` | Bloque `signingConfigs { create("release") { ... } }` apuntando a `reservasem-release.jks` |
+| **APK Release Firmado** | `release/app-release.apk` | Verificado con `apksigner verify` (**APK Signature Scheme v2: true**, ~14.0 MB) |
+
+### Compilar e instalar el APK firmado
+```powershell
+# Compilar APK release firmado
+.\gradlew :app:assembleRelease
+
+# Instalar en dispositivo/emulador conectado
+adb install -r release\app-release.apk
 ```
-El archivo ejecutable compilado y firmado queda disponible en:
-* **Ruta de entrega:** [`release/app-release.apk`](file:///C:/Users/ignac/OneDrive/Documentos/GitHub/ReservasEM/release/app-release.apk) (Tamaño: ~13.7 MB).
 
 ---
 
-## 🔑 Credenciales de Acceso para Demostración
+## 🚀 Guía de Ejecución Local (Full-Stack)
 
-| Perfil | Correo Electrónico | Contraseña | Permisos |
-| :--- | :--- | :--- | :--- |
-| **Cadete / Usuario** | `cadete@escuelamilitar.cl` | `cadete_1234` | Reservar recintos, consultar clima, ver pases, inscribir equipos en torneos y usar chatbot. |
-| **Oficial Administrador** | `admin@escuelamilitar.cl` | `admin_1234` | Autorizar/rechazar solicitudes, habilitar mantención de canchas, aprobar nuevos usuarios, sincronizar con Spring Boot y exportar reportes. |
+### Requisitos Previos
+* **JDK 17+** y **Maven 3.9+** (`mvn -v`).
+* **Android Studio** con SDK 35 y emulador o teléfono físico (`adb devices`).
 
----
-
-## 💻 Guía de Ejecución Local (Full-Stack)
-
-El proyecto está compuesto por dos módulos principales:
-* **Backend:** Microservicio en **Spring Boot** con base de datos en memoria/archivo **H2** (`backend-reservasem`).
-* **App Android:** Cliente en **Kotlin** con **Room** (respaldo local) y **Retrofit** (`SpringBootApiServicio` + `DeportesRepository`).
-
-### 📋 Requisitos Previos
-
-* **JDK 17 o 21** (según `pom.xml`) con la variable de entorno `JAVA_HOME` configurada.
-* **Maven** instalado globalmente (`mvn -v`), o un IDE con soporte Java (**VS Code**, **IntelliJ IDEA** o **Android Studio**).
-* **Android Studio** con SDK de Android y un emulador o dispositivo físico conectado (`adb devices`).
-* **Conectividad de red:** Misma red Wi-Fi entre el PC y el teléfono físico (si pruebas en equipo real) o `10.0.2.2` si usas el emulador estándar de Android.
-
----
-
-## 🚀 Cómo Iniciar el Proyecto
-
-### 1. Iniciar el Backend Spring Boot (`backend-reservasem`)
-
-**Opción A — Desde terminal con Maven:**
+### 1. Iniciar el Backend Spring Boot
 ```powershell
 cd backend-reservasem
 mvn spring-boot:run
 ```
-
-**Opción B — Desde VS Code / IntelliJ IDEA:**
-1. Abre `backend-reservasem/src/main/java/cl/duoc/reservasem/backend/ReservasEmBackendApplication.java`.
-2. Ejecuta el método `main` (o reinícialo si ya estaba corriendo).
-
-> El servidor quedará escuchando en `http://localhost:8080` (y el endpoint de borrado de reservas en `DELETE /api/v1/reservas/{folio}`).
+El servidor quedará escuchando en `http://localhost:8080` y la consola H2 en `http://localhost:8080/h2-console`.
 
 ### 2. Iniciar la App Android
-
-1. Abre la carpeta de Android en **Android Studio**.
-2. Verifica la URL base en `RetrofitCliente` según tu entorno:
-
-| Entorno de Ejecución | URL Base | Observación |
-| :--- | :--- | :--- |
-| **Emulador Android** | `http://10.0.2.2:8080/` | Apunta automáticamente al `localhost` del PC. |
-| **Teléfono físico (Wi-Fi)** | `http://TU_IP_LOCAL_DEL_PC:8080/` | Obtén tu IPv4 en Windows ejecutando `ipconfig`. |
-
-3. Conecta el dispositivo o inicia el emulador y verifica la conexión en terminal:
-```powershell
-adb devices
-```
-4. Haz clic en **Run** (`Shift + F10` en Windows) para compilar e instalar la aplicación.
+1. Abre la raíz del proyecto en **Android Studio**.
+2. Configura `BASE_URL_DEBUG` en `gradle.properties` (o usa el valor por defecto en `app/build.gradle.kts`):
+   * **Emulador Android:** `http://10.0.2.2:8080/`
+   * **Teléfono físico (misma red Wi-Fi):** `http://TU_IP_LOCAL_DEL_PC:8080/` (verifica tu IPv4 con `ipconfig`).
+3. Ejecuta **Run** (`Shift + F10`). Si el backend está apagado, la app continúa operando en modo **Offline-First** usando Room.
 
 ---
 
-## 🗄️ Consola H2 y Consultas SQL
-
-Con el backend Spring Boot en ejecución, abre la consola de base de datos en tu navegador:
-```text
-http://localhost:8080/h2-console
-```
-Ingresa exactamente la **JDBC URL**, **User Name** y **Password** definidos en `backend-reservasem/src/main/resources/application.properties` (o `application.yml`) y haz clic en **Connect**.
-
-> **Nota:** Si algún nombre de tabla difiere ligeramente (por ejemplo `RESERVA` vs `RESERVAS` o `USUARIO` vs `USUARIOS`), ejecuta primero `SHOW TABLES;` para verificar los nombres exactos.
-
-### Ver todas las tablas
-```sql
-SHOW TABLES;
-```
-
-### Consultar reservas
-```sql
--- Todas las reservas ordenadas por ID descendente
-SELECT * FROM RESERVAS ORDER BY ID DESC;
-
--- Buscar una reserva específica por folio
-SELECT * FROM RESERVAS WHERE FOLIO = 'FOLIO-EM-XXXXXXXX';
-
--- Ver columnas principales de reservas (útil tras un DELETE desde la app)
-SELECT ID, FOLIO, CANCHA_ID, CORREO_USUARIO, FECHA, BLOQUE_HORARIO, ESTADO
-FROM RESERVAS
-ORDER BY ID DESC;
-```
-
-### Consultar usuarios
-```sql
--- Todos los usuarios registrados
-SELECT * FROM USUARIOS ORDER BY ID DESC;
-
--- Buscar un usuario por correo
-SELECT ID, CORREO, NOMBRE, ROL, TIPO_SOLICITANTE, ESTADO_CUENTA
-FROM USUARIOS
-WHERE LOWER(CORREO) = LOWER('correo@ejemplo.cl');
-```
-
-### Consultar canchas
-```sql
--- Todas las canchas / recintos
-SELECT * FROM CANCHAS ORDER BY ID ASC;
-
--- Ver canchas disponibles o en mantención
-SELECT ID, NOMBRE, CAPACIDAD, EN_MANTENCION, MOTIVO_MANTENCION
-FROM CANCHAS
-ORDER BY ID ASC;
-```
+## 📚 Documentación Adicional
+* [`documentacion/MANUAL_TECNICO.md`](documentacion/MANUAL_TECNICO.md) — Arquitectura MVVM, 8 entidades Room, catálogo REST y firma `.jks`.
+* [`documentacion/PRUEBAS.md`](documentacion/PRUEBAS.md) — Detalle de las 85 pruebas automatizadas (82 Android + 3 Backend).
+* [`documentacion/INFORME_CAMBIOS.md`](documentacion/INFORME_CAMBIOS.md) — Historial de cambios y mejoras colaborativas del equipo.

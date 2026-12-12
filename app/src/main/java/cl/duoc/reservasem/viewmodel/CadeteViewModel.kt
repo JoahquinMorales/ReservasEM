@@ -440,6 +440,26 @@ class CadeteViewModel(
         }
 
         viewModelScope.launch {
+            val perfilRol = cl.duoc.reservasem.model.FabricaRoles.obtenerPerfil(sesion.rol)
+            val canchaObjetivo = deportesRepository.obtenerCanchaPorId(actual.canchaSeleccionadaId)
+            if (canchaObjetivo != null) {
+                val evaluacion = perfilRol.evaluarReserva(
+                    cancha = canchaObjetivo,
+                    semanasSolicitadas = actual.semanasRecurrencia
+                )
+                if (!evaluacion.permitido) {
+                    _nuevaReservaState.update {
+                        it.copy(
+                            errores = it.errores.copy(
+                                conflictoHorarioError = evaluacion.mensajeReglamentario
+                                    ?: "Reserva no permitida para el rol ${perfilRol.nombreVisible}."
+                            )
+                        )
+                    }
+                    return@launch
+                }
+            }
+
             val nuevaBase = ReservaModel(
                 canchaId = actual.canchaSeleccionadaId,
                 nombreCancha = actual.nombreCanchaSeleccionada,

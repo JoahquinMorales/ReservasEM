@@ -125,4 +125,52 @@ class ReservaFlowIntegrationTest {
                         .content("{\"correo\":\"nuevo.cadete@escuelamilitar.cl\",\"contrasena\":\"claveIncorrecta\"}"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void flujoRecuperacionContrasenaYActualizacionPerfilConRolesDiferenciados() throws Exception {
+        // 1. Registrar usuario con rol INSTRUCTOR
+        String registroInstructor = """
+                {
+                  "correo": "instructor.test@escuelamilitar.cl",
+                  "contrasena": "claveInicial1",
+                  "nombre": "Instructor Original",
+                  "rol": "INSTRUCTOR",
+                  "tipoSolicitante": "Profesor / Instructor Militar • Rama Natación"
+                }
+                """;
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registroInstructor))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.usuario.rol").value("INSTRUCTOR"));
+
+        // 2. Recuperar contraseña (POST /api/v1/auth/recuperar)
+        mockMvc.perform(post("/api/v1/auth/recuperar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correo\":\"instructor.test@escuelamilitar.cl\",\"nuevaContrasena\":\"nuevaClave99\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mensaje").exists());
+
+        // 3. Iniciar sesión con la nueva contraseña
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correo\":\"instructor.test@escuelamilitar.cl\",\"contrasena\":\"nuevaClave99\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.usuario.rol").value("INSTRUCTOR"));
+
+        // 4. Actualizar perfil (PUT /api/v1/auth/perfil)
+        String actualizarPerfil = """
+                {
+                  "correo": "instructor.test@escuelamilitar.cl",
+                  "nombre": "Instructor Actualizado",
+                  "tipoSolicitante": "Profesor / Instructor Militar • Jefatura Natación",
+                  "nuevaContrasena": ""
+                }
+                """;
+        mockMvc.perform(put("/api/v1/auth/perfil")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(actualizarPerfil))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Instructor Actualizado"));
+    }
 }

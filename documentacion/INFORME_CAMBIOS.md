@@ -87,3 +87,23 @@ Documento de registro de mejoras técnicas, refactorización MVVM, sistema de di
   * Suite de pruebas unitarias dedicadas en `ChatbotMotorTest.kt` (elevando el total del proyecto a 51 pruebas unitarias Android y 2 pruebas de integración en backend).
 * **Documentación (`MANUAL_TECNICO.md`, `PRUEBAS.md`):**
   * Actualización del manual de arquitectura, catálogo de endpoints REST, tabla de evidencias de pruebas unitarias e instrucciones de instalación del APK release firmado.
+
+---
+
+## 6. Consolidación Final EFT DSY1105 (4 Roles POO, Recuperación/Perfil, Animaciones, MockK y Firma `.jks`)
+* **Fecha:** 2026-12-12
+* **Descripción general:** Implementación integral de los requisitos finales de la evaluación EFT DSY1105 en la aplicación Android, microservicio Spring Boot, suite de pruebas automatizadas y artefactos de firma digital.
+
+### Detalle de cambios
+* **4 Roles con Herencia y Polimorfismo (`model/RolPolitica.kt`, `DatosDemostracion.kt`, `DataSeeder.java`):**
+  * Creación de `abstract class PerfilRolUsuario` y sus 4 subclases (`RolOficialAdmin`, `RolInstructor`, `RolCadete`, `RolExternoConvenio`) con `FabricaRoles`, integradas en `CadeteViewModel`, `CadeteScreen`, `AppNavigation` y `PerfilScreen`.
+  * Reglas diferenciadas por rol: límite de reservas activas, restricción de recintos tácticos para `EXTERNO`, creación de torneos para `ADMIN`/`INSTRUCTOR` y ruta de inicio polimórfica.
+* **Recuperación de contraseña y Edición de perfil (Full-Stack):**
+  * Backend Spring Boot: nuevos DTOs (`RecuperarContrasenaRequestDto`, `ActualizarPerfilRequestDto`) y endpoints `POST /api/v1/auth/recuperar` y `PUT /api/v1/auth/perfil` en `AuthController` y `AuthService` con trazabilidad en `historial_usuarios`.
+  * Android: integración Retrofit + Offline-First en `SpringBootApiServicio` y `DeportesRepository`; flujo de recuperación de contraseña en `LoginViewModel`/`LoginScreen` y edición validada de perfil en `AppViewModel`/`PerfilScreen`.
+* **Navegación animada (`AppNavigation.kt`):**
+  * Transiciones suaves (`fadeIn`/`fadeOut` + `slideInHorizontally`/`slideOutHorizontally`) configuradas en el `NavHost` principal.
+* **Pruebas Unitarias en ViewModels y Repositorio (JUnit + MockK + Coroutines Test):**
+  * Se añadieron `io.mockk:mockk:1.13.12` y `kotlinx-coroutines-test:1.8.1` y 5 nuevas suites de pruebas (`LoginViewModelTest`, `AppViewModelTest`, `AdminViewModelTest`, `DeportesRepositoryTest`, `RolPoliticaTest`), alcanzando **82 pruebas unitarias Android** + **3 pruebas de integración Spring Boot** (**85/85 en verde**).
+* **Firma digital `.jks` y APK Release versionados:**
+  * Incorporación de `app/reservasem-release.jks` referenciado en `app/build.gradle.kts`, habilitación en `.gitignore` y generación/verificación (esquema v2 con `apksigner`) de `release/app-release.apk`.

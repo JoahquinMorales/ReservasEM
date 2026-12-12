@@ -1,85 +1,87 @@
-# Informe de Pruebas Unitarias Automatizadas • ReservasEM
+# Informe de Pruebas Automatizadas • ReservasEM (EFT DSY1105)
 
 ## 1. Resumen Ejecutivo
-* **Herramienta Android:** JUnit 4 + Kotlin Test (`:app:testDebugUnitTest`)
-* **Total de pruebas unitarias Android:** 51
-* **Aprobadas:** 51 (100%)
-* **Fallidas:** 0
-* **Omitidas:** 0
-* **Pruebas de Integración Backend (Spring Boot):** 2/2 aprobadas (`ReservaFlowIntegrationTest`)
+* **Herramientas Android:** JUnit 4 + **MockK 1.13.12** + **kotlinx-coroutines-test 1.8.1** (`:app:testDebugUnitTest`)
+* **Total de pruebas unitarias Android:** **82**
+* **Aprobadas:** **82 (100%)** | **Fallidas:** **0** | **Omitidas:** **0**
+* **Herramientas Backend:** Spring Boot Test + MockMvc (`mvn test`)
+* **Pruebas de Integración Backend:** **3/3 aprobadas (100%)** (`ReservaFlowIntegrationTest`)
+* **Total Global de Pruebas del Proyecto:** **85/85 aprobadas (100%)**
 
 ---
 
-## 2. Detalle de Clases y Casos de Prueba (Android)
+## 2. Pruebas Unitarias de ViewModels, Repositorio y POO (JUnit + MockK + Coroutines)
 
-### A. `ValidadoresTest` (16 pruebas)
-1. `validarNombre_conNombreValido_retornaNull`: Acepta nombres institucionales válidos.
-2. `validarNombre_conTextoVacio_retornaMensajeError`: Rechaza campos vacíos.
-3. `validarNombre_conMenosDe3Caracteres_retornaMensajeError`: Exige longitud mínima.
-4. `validarCorreo_conCorreoInstitucionalValido_retornaNull`: Acepta dominios institucionales válidos.
-5. `validarCorreo_conFormatoInvalido_retornaMensajeError`: Rechaza correos mal formateados.
-6. `validarClave_conClaveSegura_retornaNull`: Acepta contraseñas válidas con números o símbolos.
-7. `validarClave_conMenosDe5Caracteres_retornaMensajeError`: Rechaza contraseñas demasiado cortas.
-8. `validarClave_sinNumerosNiSimbolos_retornaMensajeError`: Exige complejidad mínima.
-9. `validarMotivo_conTextoValido_retornaNull`: Acepta justificaciones de reserva válidas.
-10. `validarMotivo_conTextoVacio_retornaMensajeError`: Rechaza motivos vacíos.
-11. `validarMotivoMantencion_cuandoEstaEnMantencionYVacio_retornaError`: Obliga a detallar motivo al bloquear un recinto.
-12. `validarMotivoMantencion_cuandoNoEstaEnMantencion_retornaNull`: Permite motivo vacío en recintos operativos.
-13. `validarIntegrantes_conDotacionValida_retornaNull`: Valida cantidad de integrantes de escuadra.
-14. `validarIntegrantes_conMenosDeDos_retornaError`: Exige mínimo de integrantes.
-15. `validarIntegrantes_conTextoNoNumerico_retornaError`: Rechaza valores no numéricos.
-16. `validarTerminos_conAceptacion_retornaNull`: Verifica aceptación obligatoria de términos.
+### A. `LoginViewModelTest` (7 pruebas — MockK + Coroutines)
+1. `iniciarSesion_conCredencialesValidas_autenticaYGuardaRolNormalizado`: Verifica login exitoso con repositorio mockeado y actualización de `usuarioAutenticado` y `rolSeleccionado`.
+2. `iniciarSesion_conCamposVacios_muestraErroresDeValidacionSinLlamarRepositorio`: Valida feedback inmediato de formulario sin invocar red ni base local.
+3. `iniciarSesion_conCredencialesInvalidas_muestraErrorYNoAutentica`: Maneja rechazo de credenciales con mensaje de error controlado.
+4. `cargarCredencialesDemo_paraCadaRol_completaFormularioYRolCorrecto`: Valida carga rápida de los 4 roles (`ADMIN`, `INSTRUCTOR`, `CADETE`, `EXTERNO`).
+5. `recuperarContrasena_conDatosValidos_invocaRepositorioYReportaExito`: Verifica flujo completo de recuperación de contraseña con feedback positivo.
+6. `recuperarContrasena_conClavesNoCoincidentes_muestraErrorSinLlamarRepositorio`: Valida coincidencia obligatoria de nueva contraseña y confirmación.
+7. `recuperarContrasena_conCuentaNoEncontrada_muestraErrorDelRepositorio`: Verifica manejo de error cuando el correo/RUT no coincide.
 
-### B. `HorariosTest` (7 pruebas)
-1. `bloquesOficiales_contieneSieteBloquesReglamentarios`: Valida los 7 bloques oficiales de entrenamiento diario.
-2. `diasHabiles_contieneCincoDiasLaborables`: Verifica los 5 días hábiles reglamentarios.
-3. `hoyHabil_nuncaEsFinDeSemana`: Garantiza cálculo de fecha hábil excluyendo sábado y domingo.
-4. `diaSemanaDeFecha_traduceCorrectamenteAEspanol`: Convierte fechas `LocalDate` a días en español.
-5. `sumarSemanas_calculaFechaCorrectamente`: Valida desplazamiento semanal para reservas recurrentes.
-6. `obtenerGrupoPorId_retornaGrupoCorrectoOFallback`: Comprueba búsqueda de sector institucional con fallback seguro.
-7. `detectarGrupoDeTipo_reconoceCategoriasDeInstitucion`: Clasifica dotación militar, colegios, beneficencia y federaciones.
+### B. `AppViewModelTest` (4 pruebas — MockK + Coroutines)
+1. `actualizarPerfilUsuario_conDatosValidos_actualizaEstadoYPersisteSesion`: Verifica actualización reactiva de `usuarioActivo` y persistencia en `PreferenciasRepository`.
+2. `actualizarPerfilUsuario_conNombreCorto_muestraErrorSinLlamarRepositorio`: Valida rechazo de nombres con menos de 3 caracteres.
+3. `actualizarPerfilUsuario_conNuevaClaveInvalida_muestraErrorDeValidacion`: Valida complejidad mínima al cambiar contraseña desde el perfil.
+4. `cerrarSesion_limpiaUsuarioActivoYPreferencias`: Verifica limpieza de estado reactivo y DataStore al cerrar sesión.
 
-### C. `ReservaModelTest` (4 pruebas)
-1. `codigoPaseEfectivo_cuandoCodigoPaseExiste_retornaCodigoAsignado`: Respeta códigos de pase persistidos.
-2. `codigoPaseEfectivo_cuandoCodigoPaseEstaVacio_generaFormatoEstandar`: Genera formato oficial `EM-PASE-`.
-3. `fechaVisible_cuandoFechaEstaVacia_retornaDiaSemana`: Fallback seguro al día de la semana.
-4. `fechaVisible_cuandoFechaEsIso_retornaFormatoCorto`: Formatea fechas ISO para visualización legible.
+### C. `AdminViewModelTest` (3 pruebas — MockK + Coroutines)
+1. `alternarMantencion_conMotivoValido_actualizaEstadoCanchaEnRepositorio`: Valida invocación al repositorio para bloquear recinto y notificar reservas afectadas.
+2. `alternarMantencion_sinMotivoCuandoActiva_muestraMensajeErrorYNoActualiza`: Impide poner una cancha en mantención sin especificar motivo.
+3. `sincronizarServidor_cuandoBackendRespondeExito_actualizaMensajeOperacion`: Valida sincronización bidireccional con el microservicio Spring Boot.
 
-### D. `NetworkModelosTest` (9 pruebas)
-1. `testMapeoCodigoClimaDespejado`: Mapea código WMO 0 a `☀️ Despejado`.
-2. `testMapeoCodigoClimaLluvia`: Mapea código WMO 61 a lluvia moderada/fuerte con `🌧️`.
-3. `testMapeoCodigoClimaTormenta`: Mapea código WMO 95 a tormenta eléctrica con `⛈️`.
-4. `testCondicionClimaTacticoValoresPorDefecto`: Inicialización segura del modelo climático.
-5. `testMapeoReservaModelAReservaDto`: Conversión de entidad Room a DTO REST de Spring Boot.
-6. `testFolioGlobalPersonalizadoRespetaIdentificadorUnico`: Integridad del folio único en sincronización.
-7. `testActualizarEstadoReservaDtoConstruccion`: Payload `PATCH` para aprobación/rechazo de reservas.
-8. `testRegisterRequestDtoYUsuarioDtoConstruccion`: Contratos de registro y usuario centralizado.
-9. `testSincronizacionResponseDtoValoresPorDefecto`: Contrato de respuesta de sincronización.
+### D. `DeportesRepositoryTest` (11 pruebas — MockK + Coroutines)
+1. `autenticarConBackend_cuandoBackendRespondeExito_sincronizaUsuarioEnRoom`: Verifica login remoto exitoso y persistencia local.
+2. `autenticarConBackend_cuandoBackendFalla_haceFallbackARoomLocal`: Valida estrategia **Offline-First** cuando el servidor no responde.
+3. `recuperarContrasenaConBackend_cuandoBackendRespondeOk_actualizaRoomYRetornaExito`: Verifica restablecimiento remoto + sincronización local.
+4. `recuperarContrasenaConBackend_cuandoSinConexion_actualizaDirectamenteEnRoom`: Verifica recuperación offline validando correo y RUT en Room.
+5. `actualizarPerfilConBackend_cuandoBackendRespondeOk_persisteCambiosEnRoom`: Valida `PUT /api/v1/auth/perfil` y persistencia en Room.
+6. `actualizarPerfilConBackend_cuandoSinConexion_actualizaLocalmenteEnRoom`: Valida edición de perfil resiliente sin conexión.
+7. `crearReserva_insertaEnRoomYNotificaAlSolicitante`: Verifica creación local y generación de notificación.
+8. `cancelarReserva_conFolio_eliminaEnBackendYEnRoom`: Verifica sincronización `DELETE /api/v1/reservas/{folio}` y borrado local.
+9. `eliminarUsuario_sincronizaConBackendYEliminaDeRoom`: Verifica sincronización `DELETE /api/v1/auth/usuarios/{id}` y borrado en Room.
+10. `actualizarEstadoCancha_enMantencion_enviaPatchYNotificaReservasActivas`: Verifica envío `PATCH /api/v1/canchas/{id}/mantencion` y generación de notificación `MANTENCION` a las reservas activas afectadas.
+11. `poblarBaseDatosInicialSiVacia_insertaDatosCuandoEstaVacia`: Verifica carga inicial de usuarios (4 roles), 14 canchas, reservas y eventos.
 
-### E. `DetectorCambiosReservasTest` (4 pruebas)
-1. `cadeteNotificaSoloAlTransicionarDePendienteAAprobadaSinDuplicar`: Evita alertas duplicadas al aprobar.
-2. `cadeteNotificaAlTransicionarDePendienteARechazadaYNoNotificaAntiguas`: Detecta rechazos nuevos sin re-notificar antiguos.
-3. `adminNotificaSoloReservasNuevasYSinDuplicarEnRefrescosPosteriores`: Control de avisos al Administrador en polling.
-4. `serializacionYDeserializacionDeEstadosYFoliosEsConsistente`: Persistencia consistente de snapshots en DataStore.
-
-### F. `ChatbotMotorTest` (10 pruebas)
-1. `climaAdverso_recomiendaRecintoTechadoYOfreceReserva`: Ante lluvia/viento (Open-Meteo), recomienda recintos techados con reserva en 1 toque.
-2. `reservaExteriorConLluvia_ofreceAlternativaTechadaSecundaria`: Mantiene la reserva solicitada y sugiere botón secundario techado.
-3. `comandoSincronizarServidor_retornaAccionSincronizacion`: Genera acción de sincronización bidireccional con Spring Boot.
-4. `cadeteCancelarReserva_retornaAccionCancelarConReservaActiva`: Identifica la reserva activa y ofrece cancelación en 1 toque.
-5. `recomendadorPorAforo_filtraCanchasConCapacidadSuficiente`: Filtra recintos operativos según la cantidad de asistentes.
-6. `memoriaDeContexto_resuelveRecintoDelTurnoAnterior`: Resuelve referencias entre turnos (ej. «¿Cómo está el tenis?» → «Resérvalo mañana en la tarde»).
-7. `adminAprobarPendienteUnica_ofreceAprobarYRechazar`: Ofrece botones directos de aprobación y rechazo para el Oficial Administrador.
-8. `adminRechazarConMotivo_extraeMotivoCorrectamente`: Extrae automáticamente el motivo desde la consulta en lenguaje natural.
-9. `adminConfirmarUsuariosPendientes_ofreceAccionDirecta`: Permite aprobar cuentas pendientes directamente desde el chat.
-10. `adminMantencionPorVozOTexto_extraeMotivoYAlternaEstado`: Permite activar/desactivar mantención de recintos con motivo desde texto o voz.
-
-### G. `ExampleUnitTest` (1 prueba)
-1. `addition_isCorrect`: Verificación base del entorno JUnit.
+### E. `RolPoliticaTest` (6 pruebas — Herencia y Polimorfismo POO)
+1. `fabricaRoles_creaSubclaseCorrectaParaCadaUnoDeLosCuatroRoles`: Comprueba que `FabricaRoles.obtenerPolitica()` instancia `RolOficialAdmin`, `RolInstructor`, `RolCadete` y `RolExternoConvenio`.
+2. `fabricaRoles_mantieneCompatibilidadConRolLegacyUsuario`: Garantiza retrocompatibilidad mapeando `"USUARIO"` a `RolCadete`.
+3. `evaluarReserva_externoBloqueadoEnPoligonoDeTiroYRestringidoAUnaActiva`: Verifica restricción de recintos tácticos y límite de 1 reserva para `EXTERNO`.
+4. `evaluarReserva_cadetePermiteHastaTresReservasActivas`: Verifica límite de 3 reservas activas para `CADETE`.
+5. `evaluarReserva_instructorPermiteCincoReservasYCrearEventos`: Verifica prioridad, límite de 5 reservas y permiso `puedeCrearEventos = true` para `INSTRUCTOR`.
+6. `evaluarReserva_adminSinLimiteYRutaDeInicioAdmin`: Verifica `rutaInicio() == "admin"` y sin tope de reservas para `ADMIN`.
 
 ---
 
-## 3. Pruebas de Integración Backend (Spring Boot)
-* **`ReservaFlowIntegrationTest` (2 pruebas):**
+## 3. Pruebas Unitarias de Dominio, Validadores, Horarios, Red y Chatbot
+
+### F. `ValidadoresTest` (16 pruebas)
+Validación de nombres, correos institucionales, contraseñas seguras, motivos de reserva y mantención, dotación de integrantes y aceptación de términos.
+
+### G. `HorariosTest` (7 pruebas)
+7 bloques oficiales, 5 días hábiles, cálculo de fecha hábil excluyendo fines de semana, traducción al español, recurrencia semanal y clasificación institucional.
+
+### H. `ReservaModelTest` (4 pruebas)
+Generación de código de pase militar (`EM-PASE-`), fallback seguro de fecha visible y formateo ISO corto.
+
+### I. `NetworkModelosTest` (9 pruebas)
+Códigos WMO de Open-Meteo (despejado, lluvia, tormenta), valores por defecto de clima táctico y transformación de DTOs de Spring Boot (`ReservaDto`, `ActualizarEstadoReservaDto`, `RegisterRequestDto`, `SincronizacionResponseDto`).
+
+### J. `DetectorCambiosReservasTest` (4 pruebas)
+Detección de transiciones de estado (`PENDIENTE` → `APROBADA`/`RECHAZADA`) y reservas nuevas para administrador sin alertas duplicadas.
+
+### K. `ChatbotMotorTest` (10 pruebas)
+Motor basado en reglas (`MotorChatbotReservas`): recomendaciones ante lluvia/viento, acciones en 1 toque (reservar, cancelar, sincronizar, aprobar/rechazar, mantención), filtro por aforo y memoria de contexto entre turnos.
+
+### L. `ExampleUnitTest` (1 prueba)
+Verificación base del entorno JUnit.
+
+---
+
+## 4. Pruebas de Integración Backend (Spring Boot)
+* **`ReservaFlowIntegrationTest` (3 pruebas):**
   1. Flujo completo de autenticación, registro, sincronización de reservas, aprobación/rechazo por folio (`PATCH`) y verificación de persistencia.
   2. Eliminación de reserva por folio (`DELETE /api/v1/reservas/{folio}`) con respuesta `204 No Content` y `404 Not Found` para folios inexistentes.
+  3. **`flujoRecuperacionContrasenaYActualizacionPerfilConRolesDiferenciados`**: valida registro con roles `INSTRUCTOR` y `EXTERNO`, recuperación de contraseña (`POST /api/v1/auth/recuperar`), login con la nueva clave, actualización de perfil (`PUT /api/v1/auth/perfil`) y verificación de eventos en `GET /api/v1/auth/usuarios/{id}/historial`.

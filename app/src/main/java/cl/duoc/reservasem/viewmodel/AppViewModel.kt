@@ -112,6 +112,81 @@ class AppViewModel(
         }
     }
 
+    // Estado para edición de perfil con respaldo Room + Spring Boot
+    private val _actualizandoPerfil = MutableStateFlow(false)
+    val actualizandoPerfil: StateFlow<Boolean> = _actualizandoPerfil.asStateFlow()
+
+    private val _mensajePerfil = MutableStateFlow<String?>(null)
+    val mensajePerfil: StateFlow<String?> = _mensajePerfil.asStateFlow()
+
+    private val _errorPerfil = MutableStateFlow<String?>(null)
+    val errorPerfil: StateFlow<String?> = _errorPerfil.asStateFlow()
+
+    fun limpiarMensajesPerfil() {
+        _mensajePerfil.value = null
+        _errorPerfil.value = null
+    }
+
+    fun actualizarPerfilUsuario(
+        nuevoNombre: String,
+        nuevoTipoSolicitante: String,
+        nuevaContrasena: String = ""
+    ) {
+        val errorNombre = cl.duoc.reservasem.model.Validadores.validarNombre(nuevoNombre)
+        if (errorNombre != null) {
+            _errorPerfil.value = errorNombre
+            return
+        }
+        val errorTipo = cl.duoc.reservasem.model.Validadores.validarEntidadInstitucion(nuevoTipoSolicitante)
+        if (errorTipo != null) {
+            _errorPerfil.value = errorTipo
+            return
+        }
+        if (nuevaContrasena.isNotBlank()) {
+            val errorClave = cl.duoc.reservasem.model.Validadores.validarClave(nuevaContrasena)
+            if (errorClave != null) {
+                _errorPerfil.value = errorClave
+                return
+            }
+        }
+
+        val sesionActual = sesionState.value
+        val correoObjetivo = sesionActual.correo.trim()
+        if (correoObjetivo.isBlank()) {
+            _errorPerfil.value = "No hay una sesión activa para actualizar el perfil."
+            return
+        }
+
+        viewModelScope.launch {
+            _actualizandoPerfil.value = true
+            _errorPerfil.value = null
+            _mensajePerfil.value = null
+
+            val resultado = deportesRepository.actualizarPerfilConBackend(
+                correo = correoObjetivo,
+                nuevoNombre = nuevoNombre.trim(),
+                nuevoTipoSolicitante = nuevoTipoSolicitante.trim(),
+                nuevaContrasena = nuevaContrasena.trim().ifBlank { null }
+            )
+            resultado.fold(
+                onSuccess = { actualizado ->
+                    preferenciasRepository.guardarSesion(
+                        correo = actualizado.correo,
+                        nombre = actualizado.nombre,
+                        rol = actualizado.rol,
+                        tipoSolicitante = actualizado.tipoSolicitante
+                    )
+                    _actualizandoPerfil.value = false
+                    _mensajePerfil.value = "Perfil institucional actualizado y sincronizado correctamente."
+                },
+                onFailure = { err ->
+                    _actualizandoPerfil.value = false
+                    _errorPerfil.value = err.message ?: "Error al actualizar perfil."
+                }
+            )
+        }
+    }
+
     fun cerrarSesion() {
         viewModelScope.launch {
             preferenciasRepository.cerrarSesion()

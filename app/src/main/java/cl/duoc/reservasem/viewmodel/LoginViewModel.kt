@@ -113,14 +113,17 @@ class LoginViewModel(
     }
 
     fun seleccionarRol(rol: String) {
+        val rolNormalizado = cl.duoc.reservasem.model.FabricaRoles.normalizarCodigo(rol)
         _uiState.update { state ->
-            val tipoActualizado = if (state.grupoInstitucionId == "MILITAR_EM") {
-                if (rol == "ADMIN") "Oficial Escuela Militar" else "Cadete Escuela Militar"
-            } else {
-                state.tipoSolicitanteRegistro
+            val (grupo, tipoActualizado) = when (rolNormalizado) {
+                "ADMIN" -> "MILITAR_EM" to "Oficial Escuela Militar"
+                "INSTRUCTOR" -> "MILITAR_EM" to "Profesor / Instructor Militar"
+                "EXTERNO" -> "COLEGIO_EDUCACION" to "Colegio / Establecimiento Escolar"
+                else -> "MILITAR_EM" to "Cadete Escuela Militar"
             }
             state.copy(
-                rolSeleccionado = rol,
+                rolSeleccionado = rolNormalizado,
+                grupoInstitucionId = grupo,
                 tipoSolicitanteRegistro = tipoActualizado,
                 errores = ErroresFormularioAuth(),
                 sugerirCrearCuenta = false,
@@ -140,9 +143,9 @@ class LoginViewModel(
         }
     }
 
-    fun autocompletarCredencialesDemo(esAdmin: Boolean) {
-        if (esAdmin) {
-            _uiState.update {
+    fun autocompletarCredencialesPorRol(rol: String) {
+        when (cl.duoc.reservasem.model.FabricaRoles.normalizarCodigo(rol)) {
+            "ADMIN" -> _uiState.update {
                 it.copy(
                     correo = "admin@escuelamilitar.cl",
                     clave = "admin_2026",
@@ -153,18 +156,125 @@ class LoginViewModel(
                     errores = ErroresFormularioAuth()
                 )
             }
-        } else {
-            _uiState.update {
+            "INSTRUCTOR" -> _uiState.update {
                 it.copy(
-                    correo = "cadete@escuelamilitar.cl",
-                    clave = "cadete_1234",
-                    rolSeleccionado = "USUARIO",
+                    correo = "profesor.atletismo@escuelamilitar.cl",
+                    clave = "profe_1234",
+                    rolSeleccionado = "INSTRUCTOR",
                     grupoInstitucionId = "MILITAR_EM",
                     modoRegistro = false,
                     mensajeExito = null,
                     errores = ErroresFormularioAuth()
                 )
             }
+            "EXTERNO" -> _uiState.update {
+                it.copy(
+                    correo = "deportes.colegio@alcazar.cl",
+                    clave = "colegio_2026",
+                    rolSeleccionado = "EXTERNO",
+                    grupoInstitucionId = "COLEGIO_EDUCACION",
+                    modoRegistro = false,
+                    mensajeExito = null,
+                    errores = ErroresFormularioAuth()
+                )
+            }
+            else -> _uiState.update {
+                it.copy(
+                    correo = "cadete@escuelamilitar.cl",
+                    clave = "cadete_1234",
+                    rolSeleccionado = "CADETE",
+                    grupoInstitucionId = "MILITAR_EM",
+                    modoRegistro = false,
+                    mensajeExito = null,
+                    errores = ErroresFormularioAuth()
+                )
+            }
+        }
+    }
+
+    fun autocompletarCredencialesDemo(esAdmin: Boolean) {
+        autocompletarCredencialesPorRol(if (esAdmin) "ADMIN" else "CADETE")
+    }
+
+    fun abrirDialogoRecuperar() {
+        _uiState.update { state ->
+            state.copy(
+                mostrarDialogoRecuperar = true,
+                correoRecuperacion = state.correo,
+                nuevaClaveRecuperacion = "",
+                confirmarClaveRecuperacion = "",
+                errorRecuperacion = null
+            )
+        }
+    }
+
+    fun cerrarDialogoRecuperar() {
+        _uiState.update {
+            it.copy(
+                mostrarDialogoRecuperar = false,
+                errorRecuperacion = null,
+                recuperandoClave = false
+            )
+        }
+    }
+
+    fun onCorreoRecuperacionChange(valor: String) {
+        _uiState.update { it.copy(correoRecuperacion = valor, errorRecuperacion = null) }
+    }
+
+    fun onNuevaClaveRecuperacionChange(valor: String) {
+        _uiState.update { it.copy(nuevaClaveRecuperacion = valor, errorRecuperacion = null) }
+    }
+
+    fun onConfirmarClaveRecuperacionChange(valor: String) {
+        _uiState.update { it.copy(confirmarClaveRecuperacion = valor, errorRecuperacion = null) }
+    }
+
+    fun ejecutarRecuperacionContrasena() {
+        val actual = _uiState.value
+        val errorCorreo = Validadores.validarCorreo(actual.correoRecuperacion)
+        if (errorCorreo != null) {
+            _uiState.update { it.copy(errorRecuperacion = errorCorreo) }
+            return
+        }
+        val errorClave = Validadores.validarClave(actual.nuevaClaveRecuperacion)
+        if (errorClave != null) {
+            _uiState.update { it.copy(errorRecuperacion = errorClave) }
+            return
+        }
+        if (actual.nuevaClaveRecuperacion != actual.confirmarClaveRecuperacion) {
+            _uiState.update { it.copy(errorRecuperacion = "Las contraseñas no coinciden.") }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(recuperandoClave = true, errorRecuperacion = null) }
+            val resultado = deportesRepository.recuperarContrasenaConBackend(
+                correo = actual.correoRecuperacion,
+                nuevaContrasena = actual.nuevaClaveRecuperacion
+            )
+            resultado.fold(
+                onSuccess = { msg ->
+                    _uiState.update {
+                        it.copy(
+                            recuperandoClave = false,
+                            mostrarDialogoRecuperar = false,
+                            correo = actual.correoRecuperacion.trim().lowercase(),
+                            clave = "",
+                            mensajeExito = msg,
+                            errores = ErroresFormularioAuth()
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            recuperandoClave = false,
+                            errorRecuperacion = error.message ?: "No se pudo restablecer la contraseña."
+                        )
+                    }
+                }
+            )
         }
     }
 
@@ -245,7 +355,13 @@ class LoginViewModel(
                         rol = usuarioAutenticado.rol,
                         tipoSolicitante = usuarioAutenticado.tipoSolicitante
                     )
-                    _uiState.update { it.copy(cargando = false, loginExitoso = true) }
+                    _uiState.update {
+                        it.copy(
+                            cargando = false,
+                            loginExitoso = true,
+                            rolSeleccionado = cl.duoc.reservasem.model.FabricaRoles.normalizarCodigo(usuarioAutenticado.rol)
+                        )
+                    }
                 },
                 onFailure = { error ->
                     val sugerirAlta = error is NoSuchElementException ||
